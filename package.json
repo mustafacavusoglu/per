@@ -1,0 +1,33 @@
+{
+  "name": "per",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host",
+    "test": "vitest run",
+    "sim": "node --experimental-strip-types scripts/sim.ts",
+    "cap:sync": "npm run build && cap sync",
+    "android:build": "npm run cap:sync && scripts/gradle.sh assembleDebug",
+    "ios:build": "npm run cap:sync && scripts/ios-build.sh"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.5.3",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/core": "^8.5.3",
+    "@capacitor/haptics": "^8.0.2",
+    "@capacitor/ios": "^8.5.3",
+    "@fontsource-variable/rubik": "^5.2.8",
+    "three": "^0.186.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.5.3",
+    "@iconify-json/ph": "^1.2.2",
+    "@types/three": "^0.186.0",
+    "typescript": "^5.9.3",
+    "vite": "^8.3.4",
+    "vitest": "^5.0.3"
+  }
+}

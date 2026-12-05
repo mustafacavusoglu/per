@@ -1,0 +1,17 @@
+node_modules
+dist
+.DS_Store
+android/app/build
+android/.gradle
+ios/App/build
+ios/DerivedData
+
+# Yalnız oyun kodu ve varlıkları yayınlanır: pazarlama, AR-GE notları, ekran görüntüleri ve denemeler repoya girmez.
+PAZARLAMA.md
+ARGE.md
+pazarlama/
+ekran/
+scratch/
+e2e/out/
+scripts/video.sh
+scripts/video-yazi.html

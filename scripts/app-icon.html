@@ -1,0 +1,64 @@
+<!doctype html>
+<!-- Uygulama simgesi ve açılış görseli. scripts/app-icon.sh bunu penceresiz Chrome ile PNG'ye çevirir.
+     ?icon: tam simge, ?fg: Android uyarlanır simge ön katmanı (saydam), ?splash: açılış görseli. -->
+<meta charset="utf-8" />
+<style>
+  @font-face {
+    font-family: R;
+    src: url(../node_modules/@fontsource-variable/rubik/files/rubik-latin-wght-normal.woff2);
+    font-weight: 300 900;
+  }
+  html,
+  body {
+    margin: 0;
+    height: 100%;
+  }
+  body {
+    display: grid;
+    place-items: center;
+    background: radial-gradient(circle at 50% 38%, #2c8f5b, #0e4a2d 78%);
+  }
+  .t {
+    width: 46vmin;
+    height: 60vmin;
+    margin-top: -3vmin;
+    border-radius: 7vmin;
+    background: linear-gradient(#fdf8ea, #f1e6cb);
+    box-shadow:
+      0 3.4vmin 0 #cdbd96,
+      0 7vmin 5vmin rgba(0, 0, 0, 0.35);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    transform: rotate(-6deg);
+    color: #d0312d;
+  }
+  b {
+    font: 900 36vmin/0.95 R;
+  }
+  i {
+    width: 5.4vmin;
+    height: 5.4vmin;
+    border: 1.7vmin solid;
+    border-radius: 50%;
+  }
+  .fg {
+    background: none;
+  }
+  .fg .t {
+    scale: 0.78;
+  }
+  .splash {
+    background: #0e4a2d;
+  }
+  .splash .t {
+    scale: 0.3;
+  }
+</style>
+<body>
+  <div class="t"><b>P</b><i></i></div>
+  <script>
+    document.body.className = location.search.slice(1);
+  </script>
+</body>
