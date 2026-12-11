@@ -34,11 +34,6 @@ export const CFG = {
   ikram: { el: { cost: 6, n: 1 }, degis: { cost: 4, n: 2 } },
   /** Turda alınan her ikram sonrakilerin fiyatını bu kadar artırır. */
   ikramArtis: 2,
-  /**
-   * Taş çekme: ıstakada çift, küme ya da seri yokken desteden ıstakaya bir taş eklenir. Puan düşmez (skor yalnız artar);
-   * bedeli masa ödülünden fiş. Sınır olmasa oyuncu iyi taşı avlar.
-   */
-  cek: { max: 2, fis: 1 },
   /** Süreli tur: masa başına süre, her açılan perin eklediği süre, kalan sürenin fişe çevrilme adımı (ms). */
   sure: { ms: 90_000, perMs: 5_000, fisMs: 10_000 },
 };

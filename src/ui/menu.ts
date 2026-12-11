@@ -223,7 +223,6 @@ export function createMenu(app: App): Menu {
          <p>${t('nasil.puan')}</p>
          <p>${t('nasil.fis')}</p>
          <p>${t('nasil.degistir')}</p>
-         <p>${t('nasil.cek', CFG.cek.max, CFG.cek.fis)}</p>
          <p>${t('nasil.sure', CFG.sure.fisMs / 1000)}</p>
        </div>
        <div class="stack"><button class="btn pri" data-a="close">${t('dukkan.kapat')}</button></div>`,

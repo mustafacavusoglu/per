@@ -4,7 +4,7 @@ import { bestSlots } from '../game/hint.ts';
 import { ustaArgKey } from '../game/ustalar.ts';
 import { mudavimById } from '../game/mudavimler.ts';
 import { PER_KINDS, type PerKind } from '../game/per.ts';
-import { buyCay, buyDeste, buyIkram, buyMudavim, canDraw, chooseStarter, collect, currentUsta, cayCost, discard, drawTile, ikramCost, leaveShop, play, preview, reroll, sellMudavim, sellValue, tableTarget, tick } from '../game/run.ts';
+import { buyCay, buyDeste, buyIkram, buyMudavim, chooseStarter, collect, currentUsta, cayCost, discard, ikramCost, leaveShop, play, preview, reroll, sellMudavim, sellValue, tableTarget, tick } from '../game/run.ts';
 import type { DesteUrun, Phase, Reward, ScoreResult } from '../game/types.ts';
 import { fmt, t } from '../i18n/index.ts';
 import { onCollected, onPlay, onRunEnd, onTableCleared } from '../meta/progress.ts';
@@ -47,7 +47,6 @@ export function createGame(app: App): Game {
       <div class="zone-rack"></div>
       <footer class="actions">
         <button class="btn" data-a="discard"></button>
-        <button class="btn cek" data-a="cek" hidden></button>
         <button class="btn pri" data-a="play"></button>
       </footer>
     </div>`);
@@ -65,7 +64,6 @@ export function createGame(app: App): Game {
   const $calc = q(root, '.calc');
   const $play = q<HTMLButtonElement>(root, '[data-a=play]');
   const $discard = q<HTMLButtonElement>(root, '[data-a=discard]');
-  const $cek = q<HTMLButtonElement>(root, '[data-a=cek]');
   const $sure = q(root, '.score .sure');
 
   let run!: MetaRun;
@@ -129,10 +127,6 @@ export function createGame(app: App): Game {
     }
     $play.disabled = busy || !res;
     $discard.disabled = busy || !slots.length || slots.length > CFG.maxDiscard || run.discards <= 0;
-    // Taş Çek yalnız ıstakada tekten büyük per yokken görünür.
-    $cek.hidden = !canDraw(run);
-    $cek.innerHTML = `${t('hud.cek')}<i>${CFG.cek.max - (run.cekilen ?? 0)}</i>`;
-    $cek.disabled = busy;
   }
 
   /** Süreli turda kalan süre (m:ss); son 15 saniyede kırmızı. */
@@ -161,7 +155,7 @@ export function createGame(app: App): Game {
     app.table.setInput(!on);
     // Kilitlenirken ıstaka play()/discard() ile değişmiş olabilir; eski seçimle etiketi yeniden hesaplama.
     if (on) {
-      $play.disabled = $discard.disabled = $cek.disabled = true;
+      $play.disabled = $discard.disabled = true;
       return;
     }
     setTimeScale(1);
@@ -346,23 +340,6 @@ export function createGame(app: App): Game {
     lock(false);
   }
 
-  // ---------- taş çekme ----------
-  async function doDraw(): Promise<void> {
-    if (busy) return;
-    if (!drawTile(run)) return refuse();
-    lock(true);
-    coach();
-    saveRun(run);
-    haptics.medium();
-    try {
-      await app.table.sync(run);
-    } catch (err) {
-      console.error(err);
-    }
-    hud();
-    lock(false);
-  }
-
   // ---------- süreli tur ----------
   /** Süre yalnız oyuncu hamle düşünürken akar: sayım, dağıtma, pencereler (dükkân, duraklatma) ve arka planda durur. */
   // ponytail: duraklatma penceresi ıstakayı gizlemez; duraklatıp düşünmek mümkün. Sorun olursa duraklatmada ıstakayı karart.
@@ -448,7 +425,6 @@ export function createGame(app: App): Game {
          <div><span>${t('odul.el')}</span><b class="gain">+${rw.el}</b></div>
          ${rw.degis ? `<div><span>${t('odul.degis')}</span><b class="gain">+${rw.degis}</b></div>` : ''}
          ${rw.sure ? `<div><span>${t('odul.sure')}</span><b class="gain">+${rw.sure}</b></div>` : ''}
-         ${rw.cek ? `<div><span>${t('odul.cek')}</span><b>${rw.cek}</b></div>` : ''}
          ${rw.mudavim ? `<div><span>${t('odul.mudavim')}</span><b class="gain">+${rw.mudavim}</b></div>` : ''}
          <div class="sum"><span>${t('odul.toplam')}</span><b class="gain">${icon('coins', 20)} +${rw.total}</b></div>
        </div>
@@ -647,7 +623,6 @@ export function createGame(app: App): Game {
   actions(root, {
     play: () => void doPlay(),
     discard: () => void doDiscard(),
-    cek: () => void doDraw(),
     sort: (b) => !busy && app.table.sort(b.dataset.by as 'renk' | 'sayi'),
     // Sayım sırasında açılırsa ekran değişince açık kalırdı.
     seat: (b) => !busy && mudInfo(+b.dataset.seat!),

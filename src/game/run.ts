@@ -1,7 +1,7 @@
 // Bir turun akışı: masa kur → per aç / taş değiştir → ödül → dükkân → sonraki masa.
 // Bütün işlevler `run` nesnesini yerinde değiştirir; nesne düz JSON olduğu için her adımda kaydedilebilir.
 import { CFG } from './config.ts';
-import { bestSlots, hasPer } from './hint.ts';
+import { bestSlots } from './hint.ts';
 import { mudavimById } from './mudavimler.ts';
 import { PER_KINDS, type PerKind } from './per.ts';
 import { randInt, shuffle } from './rng.ts';
@@ -89,8 +89,6 @@ function deal(run: Run): void {
   run.handsPlayed = 0;
   run.discardsUsed = 0;
   run.degisenTas = 0;
-  run.cekilen = 0;
-  run.ekYuva = 0;
   if (run.sure != null) run.sure = CFG.sure.ms;
   run.masaTurler = [];
   run.score = 0;
@@ -145,35 +143,10 @@ export function play(run: Run, sel: number[]): (ScoreResult & { tiles: Tile[] })
   if (run.sure != null) run.sure += CFG.sure.perMs;
   if (run.score >= run.target) run.phase = 'odul';
   else if (run.hands === 0) run.phase = 'kayip';
-  else {
-    shrink(run);
-    fill(run);
-  }
+  else fill(run);
   return res;
 }
 
-/** Çekilen taşların açtığı fazla yuvaları, per açılınca boşalan yuvalardan sondan başlayarak kapatır. */
-function shrink(run: Run): void {
-  for (let i = run.rack.length - 1; i >= 0 && run.ekYuva; i--)
-    if (!run.rack[i]) {
-      run.rack.splice(i, 1);
-      run.ekYuva -= 1;
-    }
-}
-
-/** Taş çekilebilir mi: ıstakada tekten büyük per yok, masa hakkı ve destede taş var. */
-export const canDraw = (run: Run): boolean =>
-  run.phase === 'masa' && run.hands > 0 && (run.cekilen ?? 0) < CFG.cek.max && run.deck.length > 0 && !hasPer(run);
-
-/** Desteden ıstakaya, yeni bir yuvaya bir taş ekler. Bedeli masa ödülünden düşer (collect). */
-export function drawTile(run: Run): Tile | null {
-  if (!canDraw(run)) return null;
-  const tile = run.deck.pop()!;
-  run.rack.push(tile);
-  run.cekilen = (run.cekilen ?? 0) + 1;
-  run.ekYuva = (run.ekYuva ?? 0) + 1;
-  return tile;
-}
 
 /** Süreli turda geçen süreyi düşer; süre biterse masa kaybedilir. Süre bittiyse true. */
 export function tick(run: Run, ms: number): boolean {
@@ -204,16 +177,14 @@ export function setRack(run: Run, rack: (Tile | null)[]): void {
 
 /** Geçilen masanın fişini verir ve dükkânı açar (son masaysa turu bitirir). */
 export function collect(run: Run): Reward {
-  if (run.phase !== 'odul') return { masa: 0, el: 0, degis: 0, mudavim: 0, sure: 0, cek: 0, total: 0 };
+  if (run.phase !== 'odul') return { masa: 0, el: 0, degis: 0, mudavim: 0, sure: 0, total: 0 };
   const masa = CFG.reward[run.masa]!;
   const el = run.hands;
   const degis = run.discards * CFG.rewardDegis;
   let mudavim = 0;
   for (const m of run.mudavimler) mudavim += mudavimById(m.id).tableEnd?.(run, m) ?? 0;
   const sure = run.sure != null ? Math.floor(run.sure / CFG.sure.fisMs) : 0;
-  const cek = -(run.cekilen ?? 0) * CFG.cek.fis;
-  // Masa ödülü (en az 2) çekme bedelini (en çok 2) karşılar: toplam eksiye düşmez.
-  const total = masa + el + degis + mudavim + sure + cek;
+  const total = masa + el + degis + mudavim + sure;
   run.fis += total;
   run.stats.tables += 1;
   run.masa += 1;
@@ -227,7 +198,7 @@ export function collect(run: Run): Reward {
     run.shop = { mudavimler: [], caylar: [], rerollCost: CFG.rerollCost };
     stock(run);
   }
-  return { masa, el, degis, mudavim, sure, cek, total };
+  return { masa, el, degis, mudavim, sure, total };
 }
 
 function stock(run: Run): void {

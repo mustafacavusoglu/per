@@ -27,7 +27,6 @@ export const tr: Record<string, string> = {
   'hud.deste': 'Deste {0}',
   'hud.ac': 'Per Aç',
   'hud.degistir': 'Değiştir',
-  'hud.cek': 'Taş Çek',
   'hud.sureli': 'Süreli',
   'hud.renk': 'Renk',
   'hud.sayi': 'Sayı',
@@ -149,7 +148,6 @@ export const tr: Record<string, string> = {
   'odul.el': 'Kalan el',
   'odul.degis': 'Kullanılmayan değiştirme',
   'odul.sure': 'Kalan süre',
-  'odul.cek': 'Çekilen taş',
   'odul.mudavim': 'Müdavimler',
   'odul.toplam': 'Toplam',
   'odul.devam': 'Dükkâna geç',
@@ -220,7 +218,6 @@ export const tr: Record<string, string> = {
   'nasil.puan': 'Puan = (per + taşların değeri) × çarpan. Uzun seri ve dörtlü küme daha değerli. Müdavimlerin + etkileri önce toplanır, × etkileri en sonda uygulanır; sandalye sırası sonucu değiştirmez.',
   'nasil.fis': 'Geçilen masada kalan her el ve kullanılmayan her değiştirme 1 fiş verir. Çayla bir perin seviyesi (Sv) artar; her seviye bir sonraki çayı 1 fiş pahalandırır.',
   'nasil.degistir': 'İşine yaramayan taşları seçip değiştir. Müdavimler masana oturur, her eli güçlendirir.',
-  'nasil.cek': 'Istakanda çift, küme ya da seri yoksa Taş Çek ile desteden taş alırsın (masada en çok {0}). Her çekilen taş masa ödülünden {1} fiş düşürür; puanın düşmez.',
   'nasil.sure': 'Süreli turda her masanın bir süresi var; süre biterse masa kaybedilir. Her açtığın per süre ekler, kalan her {0} sn 1 fiş verir. Puan sayımı, dükkân ve duraklatma sırasında süre durur.',
 
   'coach.seri': 'Zıplayan taşlar bir seri: aynı renk, ardışık. Küme ise aynı sayı, farklı renk. Dokun, sonra Per Aç.',

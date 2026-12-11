@@ -27,7 +27,6 @@ export const en: Record<string, string> = {
   'hud.deste': 'Deck {0}',
   'hud.ac': 'Play',
   'hud.degistir': 'Swap',
-  'hud.cek': 'Draw',
   'hud.sureli': 'Timed',
   'hud.renk': 'Color',
   'hud.sayi': 'Number',
@@ -149,7 +148,6 @@ export const en: Record<string, string> = {
   'odul.el': 'Hands left',
   'odul.degis': 'Unused swaps',
   'odul.sure': 'Time left',
-  'odul.cek': 'Tiles drawn',
   'odul.mudavim': 'Regulars',
   'odul.toplam': 'Total',
   'odul.devam': 'To the shop',
@@ -220,7 +218,6 @@ export const en: Record<string, string> = {
   'nasil.puan': 'Score = (meld + tile values) × mult. Long runs and sets of four are worth more. Regulars\' + effects are summed first and × effects apply last; seat order does not change the result.',
   'nasil.fis': 'On a cleared table each hand left and each unused swap pays 1 chip. Tea raises a meld\'s level (Lv); each level makes the next tea 1 chip dearer.',
   'nasil.degistir': 'Swap tiles you do not need. Regulars sit at your table and boost every hand.',
-  'nasil.cek': 'If your rack has no pair, set or run, Draw takes a tile from the deck (at most {0} per table). Each drawn tile costs {1} chip from the table reward; your score never drops.',
   'nasil.sure': 'In a timed run every table has a clock; if it runs out you lose the table. Every meld adds time, and every {0}s left gives 1 chip. The clock stops while scoring, in the shop and when paused.',
 
   'coach.seri': 'The bouncing tiles make a run: same color, in order. A set is the same number in different colors. Tap them, then Play.',

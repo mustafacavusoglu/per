@@ -83,9 +83,7 @@ export function createTable(
   const layout = (): void => {
     rackY = zoneY(zones.rack);
     playY = zoneY(zones.play);
-    // Çekilen taşlar ıstakayı 7 sütundan geniş yapabilir.
-    const cols = Math.max(COLS, Math.ceil((run?.rack.length ?? 0) / 2));
-    if (rackVisible) scene.placeRack(0, rackY, cols * PITCH_X + 0.42, 2 * PITCH_Y + 0.34);
+    if (rackVisible) scene.placeRack(0, rackY, COLS * PITCH_X + 0.42, 2 * PITCH_Y + 0.34);
     else scene.placeRack(0, -100, 1, 1);
     if (run) run.rack.forEach((t, i) => t && objs.get(t.id) && Object.assign(objs.get(t.id)!.pose, rest(i)));
     const y = zoneY(zones.logo);

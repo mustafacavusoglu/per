@@ -70,10 +70,6 @@ export interface Run {
   discardsUsed: number;
   /** Bu masada değiştirilen taş sayısı (Radyo bunu sayar). */
   degisenTas?: number;
-  /** Bu masada çekilen taş sayısı (masa ödülünden fiş düşer). */
-  cekilen?: number;
-  /** Çekilen taşların açtığı, sıradaki per açılınca kapanacak fazla yuva sayısı. */
-  ekYuva?: number;
   /** Süreli tur ise bu masada kalan süre (ms); yoksa tur süresizdir. */
   sure?: number;
   /** Bu turda alınan ikram sayısı; fiyat her alımda artar. */
@@ -129,7 +125,5 @@ export interface Reward {
   mudavim: number;
   /** Süreli turda kalan süreden gelen fiş. */
   sure: number;
-  /** Çekilen taşların bedeli (0 ya da eksi). */
-  cek: number;
   total: number;
 }

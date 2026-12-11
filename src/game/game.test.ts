@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MUDAVIMLER } from './mudavimler.ts';
 import { findPers } from './per.ts';
-import { buyIkram, canDraw, chooseStarter, collect, discard, drawTile, leaveShop, newRun, play, preview, tableTarget, tick } from './run.ts';
+import { buyIkram, chooseStarter, collect, discard, leaveShop, newRun, play, preview, tableTarget, tick } from './run.ts';
 import { CFG } from './config.ts';
 import { perBase, scorePlay } from './scoring.ts';
 import type { Okey, Tile } from './tiles.ts';
@@ -242,42 +242,8 @@ describe('tur başı seçimi, usta bilgisi, ikram', () => {
   });
 });
 
-describe('taş çekme ve süreli tur', () => {
+describe('süreli tur', () => {
   const pool = MUDAVIMLER.map((m) => m.id);
-  // Çiftsiz, serisiz, kümesiz ıstaka: her taş başka renk-sayı, aynı renkte ardışık yok, okey yok.
-  const stuck = (run: ReturnType<typeof newRun>): void => {
-    run.okey = { c: 3, n: 13, wild: true };
-    run.rack = [1, 4, 7, 10, 13].flatMap((n) => [0, 1, 2].map((c) => ({ id: id++, c, n: n + c > 13 ? n : n + c }))).slice(0, 14);
-  };
-  it('yalnız per yokken çekilir, masada en çok iki kez; puan değişmez', () => {
-    const run = newRun(7, pool);
-    run.okey = { c: 0, n: 1, wild: true };
-    run.rack[0] = { id: id++, c: 0, n: 1 };
-    expect(canDraw(run)).toBe(false); // okey her taşla çift
-    stuck(run);
-    expect(canDraw(run)).toBe(true);
-    const deck = run.deck.length;
-    run.deck.push({ id: id++, c: 3, n: 5 }, { id: id++, c: 3, n: 9 }, { id: id++, c: 3, n: 1 });
-    expect(drawTile(run)).not.toBeNull();
-    expect(drawTile(run)).not.toBeNull();
-    expect(drawTile(run)).toBeNull();
-    expect([run.rack.length, run.deck.length, run.score]).toEqual([16, deck + 1, 0]);
-  });
-  it('fazla yuvalar per açılınca kapanır; çekme bedeli ödülden düşer', () => {
-    const run = newRun(7, pool);
-    stuck(run);
-    run.deck.push({ id: id++, c: 3, n: 5 });
-    drawTile(run);
-    expect(run.rack.length).toBe(15);
-    play(run, [0]);
-    expect(run.rack.length).toBe(14);
-    expect(run.rack.every(Boolean)).toBe(true);
-    run.target = 1;
-    play(run, [1]);
-    const rw = collect(run);
-    expect(rw.cek).toBe(-CFG.cek.fis);
-    expect(rw.total).toBe(rw.masa + rw.el + rw.degis + rw.mudavim + rw.sure + rw.cek);
-  });
   it('süreli tur: süre biterse masa kaybedilir, per süre ekler, kalan süre fiş olur', () => {
     const run = newRun(7, pool, undefined, true);
     expect(run.sure).toBe(CFG.sure.ms);

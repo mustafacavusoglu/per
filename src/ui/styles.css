@@ -496,10 +496,6 @@ button {
   gap: 8px;
   margin-top: 8px;
 }
-/* Taş Çek görünürken üç düğme yan yana. */
-.actions:has(.cek:not([hidden])) {
-  grid-template-columns: 1fr 1fr 1.3fr;
-}
 .score .sure {
   display: flex;
   align-items: center;

@@ -1,19 +1,7 @@
 // Öğretici için: ıstakadaki en çok puan veren seri ya da kümeyi bulur (okey kullanmadan, basit tarama).
 import { preview } from './run.ts';
-import { face, isWild } from './tiles.ts';
 import type { Run } from './types.ts';
 
-/** Istakada tekten büyük bir per (çift, küme, seri) var mı? Yoksa oyuncu taş çekebilir. */
-export function hasPer(run: Run): boolean {
-  const tiles = run.rack.filter((t) => !!t);
-  // Okey her taşla çift olur.
-  if (tiles.some((t) => isWild(t, run.okey))) return true;
-  const keys = tiles.map((t) => {
-    const f = face(t, run.okey);
-    return `${f.c}:${f.n}`;
-  });
-  return new Set(keys).size < keys.length || bestSlots(run).length > 0;
-}
 
 export function bestSlots(run: Run): number[] {
   const cands: number[][] = [];
