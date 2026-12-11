@@ -150,9 +150,13 @@ interface RackLook {
   motif: 'ejder' | 'alev' | 'lale';
   /** Motifin ana rengi. */
   ink: string;
-  /** Yapay zekâyla çizilmiş ıstaka ve taş yüzü resimleri (renk başına: kırmızı, siyah, mavi, sarı); yüklenemezse kodla çizilen motife düşülür. */
+  /** Yapay zekâyla çizilmiş ıstaka resmi; yüklenemezse kodla çizilen motife düşülür. */
   img?: string;
-  tasImgs?: string[];
+  /**
+   * Taş yüzü motifi (siyah mürekkep, saydam zemin): taşın rengine boyanıp altta durur, köşelere süs çizilir,
+   * rakam üstte düz kalır (iskambil kâğıdı düzeni).
+   */
+  motifImg?: string;
 }
 
 const skinImgs = new Map<string, CanvasImageSource>();
@@ -167,7 +171,7 @@ const browserLoad: Loader = (src) =>
 
 /** Desenli setlerin resimlerini yükler. Dokular senkron çizildiği için açılışta bir kez beklenir. */
 export async function loadSkinImages(load: Loader = browserLoad): Promise<void> {
-  const srcs = Object.values(SKINS).flatMap((s) => [s.rack?.img, ...(s.rack?.tasImgs ?? [])]).filter((x): x is string => !!x);
+  const srcs = Object.values(SKINS).flatMap((s) => [s.rack?.img, s.rack?.motifImg]).filter((x): x is string => !!x);
   await Promise.all(srcs.map((src) => load(src).then((im) => void skinImgs.set(src, im), () => {})));
 }
 const imgOf = (src?: string): CanvasImageSource | undefined => (src ? skinImgs.get(src) : undefined);
@@ -349,7 +353,7 @@ export interface TileSkin {
 }
 
 /** Desenli setin resmi (Vite derlemede dosya adını kendisi çözer). */
-const art = (name: string): string => new URL(`./skins/${name}.jpg`, import.meta.url).href;
+const art = (name: string, ext = 'jpg'): string => new URL(`./skins/${name}.${ext}`, import.meta.url).href;
 
 export const SKINS: Record<string, TileSkin> = {
   'tas.fildisi': { body: ['#fffaf0', '#efe3c8', '#a8946a'], ink: ['#d0312b', '#26262b', '#2463cf', '#d4940c'] },
@@ -358,22 +362,21 @@ export const SKINS: Record<string, TileSkin> = {
   'tas.mermer': { body: ['#ffffff', '#eceef0', '#9aa1a8'], ink: ['#c92a2a', '#22252a', '#1f5fc4', '#c88a0a'], vein: 'rgba(110,120,135,0.35)' },
   'tas.usta': { body: ['#3f7d63', '#1d4a3a', '#082017'], ink: ['#ff8a7a', '#f6efe0', '#8cc0ff', '#f4c95d'] },
   'tas.ejder': {
-    body: ['#4f6b60', '#1b2a25', '#050b09'],
-    ink: ['#ff6b5e', '#f3ead6', '#7ab4ff', '#ffcf4a'],
-    sheen: '#e0b050',
-    rack: { base: ['#8a1a16', '#560c0a', '#2a0504'], motif: 'ejder', ink: '#e8b85a', img: art('ejder-istaka'), tasImgs: [0, 1, 2, 3].map((c) => art(`ejder-tas-${c}`)) },
+    body: ['#fffaf0', '#efe3c8', '#a8946a'],
+    ink: ['#c8261f', '#1f1f24', '#1f5cc4', '#c98a06'],
+    rack: { base: ['#8a1a16', '#560c0a', '#2a0504'], motif: 'ejder', ink: '#e8b85a', img: art('ejder-istaka'), motifImg: art('ejder-motif', 'png') },
   },
   'tas.alev': {
-    body: ['#4a3a34', '#1e1614', '#070404'],
-    ink: ['#ff6a45', '#fff1e0', '#74bbff', '#ffd23f'],
-    sheen: '#ff7a1a',
-    rack: { base: ['#2e1a12', '#170b07', '#050202'], motif: 'alev', ink: '#ff9a2e', img: art('alev-istaka'), tasImgs: [0, 1, 2, 3].map((c) => art(`alev-tas-${c}`)) },
+    body: ['#fff8ec', '#f2dfc2', '#b08c5c'],
+    ink: ['#cf2a14', '#221a16', '#1d5ad0', '#d07f00'],
+    sheen: '#ffb46b',
+    rack: { base: ['#2e1a12', '#170b07', '#050202'], motif: 'alev', ink: '#ff9a2e', img: art('alev-istaka'), motifImg: art('alev-motif', 'png') },
   },
   'tas.lale': {
-    body: ['#fff6f9', '#f5d2de', '#c47f98'],
-    ink: ['#d0213a', '#2b1f2a', '#2457c9', '#b87400'],
+    body: ['#fffafb', '#f6e2e7', '#b88a96'],
+    ink: ['#c8203a', '#2b1f2a', '#2457c9', '#b87400'],
     sheen: '#ffd6e6',
-    rack: { base: ['#f4afc4', '#dc7896', '#a9466a'], motif: 'lale', ink: '#b8326a', img: art('lale-istaka'), tasImgs: [0, 1, 2, 3].map((c) => art(`lale-tas-${c}`)) },
+    rack: { base: ['#f4afc4', '#dc7896', '#a9466a'], motif: 'lale', ink: '#b8326a', img: art('lale-istaka'), motifImg: art('lale-motif', 'png') },
   },
 };
 
@@ -445,23 +448,14 @@ export function faceAtlas(skin: TileSkin): THREE.CanvasTexture {
   };
 
   /** Desenli setin motifi taş yüzünde: rakamın okunmasını bozmayacak kadar soluk, çoğu kenarlarda. */
-  const motif = (x: number, y: number, seed: number, color: number): void => {
+  const motif = (x: number, y: number, seed: number): void => {
     const look = skin.rack;
     if (!look) return;
     g.save();
     g.beginPath();
     g.roundRect(x + 6, y + 6, CW - 12, CH - 12, 18);
     g.clip();
-    const art = imgOf(look.tasImgs?.[color]);
-    if (art) {
-      // Taş resimlerinin ortası rakam için boş çizildi; yine de rakamın arkasına gövde renginde yumuşak bir leke.
-      g.drawImage(art, x + 6, y + 6, CW - 12, CH - 12);
-      const v = g.createRadialGradient(x + CW / 2, y + 100, 10, x + CW / 2, y + 100, 80);
-      v.addColorStop(0, skin.body[1] + (dark ? 'b0' : 'd8'));
-      v.addColorStop(1, skin.body[1] + '00');
-      g.fillStyle = v;
-      g.fillRect(x, y, CW, CH);
-    } else if (look.motif === 'ejder') {
+    if (look.motif === 'ejder') {
       g.strokeStyle = look.ink;
       g.globalAlpha = 0.22;
       g.lineWidth = 2;
@@ -481,12 +475,76 @@ export function faceAtlas(skin: TileSkin): THREE.CanvasTexture {
     g.restore();
   };
 
+  // İskambil düzeni: motif yüklendiyse taşın rengine boyanıp altta durur, köşelere süs çizilir, rakam üstte küçülür.
+  const kMotif = imgOf(skin.rack?.motifImg) as HTMLCanvasElement | undefined;
+  /** Siyah mürekkep çizimini verilen renge boyar (saydamlık korunur). */
+  const tint = (im: HTMLCanvasElement, color: string): HTMLCanvasElement => {
+    const [tc, tg] = canvas(im.width, im.height);
+    tg.drawImage(im, 0, 0);
+    tg.globalCompositeOperation = 'source-in';
+    tg.fillStyle = color;
+    tg.fillRect(0, 0, im.width, im.height);
+    return tc;
+  };
+  const kartlar = kMotif ? skin.ink.map((ink) => tint(kMotif, ink)) : null;
+  const isik = kMotif ? tint(kMotif, dark ? '#000' : '#fff') : null;
+  /** Köşe süsü: iki kola kıvrılan çizgi ve küçük karo. Sol üst için çizilir, diğer köşelere aynalanır. */
+  const kose = (): void => {
+    g.lineWidth = 3.2;
+    g.lineCap = 'round';
+    for (const swap of [false, true]) {
+      g.save();
+      if (swap) g.transform(0, 1, 1, 0, 0, 0); // köşegene göre aynala: iki kol simetrik
+      g.beginPath();
+      g.moveTo(5, 24);
+      g.bezierCurveTo(5, 9, 9, 5, 26, 5);
+      g.bezierCurveTo(36, 5, 40, 12, 35, 17);
+      g.bezierCurveTo(31, 21, 26, 17, 29, 13);
+      g.stroke();
+      g.restore();
+    }
+    g.beginPath();
+    g.moveTo(16, 10);
+    g.lineTo(22, 16);
+    g.lineTo(16, 22);
+    g.lineTo(10, 16);
+    g.closePath();
+    g.fill();
+  };
+  /** Kart yüzü: dört köşede süs, altta motif; kabartma için önce açık bir gölge. */
+  const kart = (x: number, y: number, color: number): void => {
+    const ink = skin.ink[color]!;
+    for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]] as const)
+      engraved(ink, (dx, dy) => {
+        g.save();
+        g.translate((sx > 0 ? x + 9 : x + CW - 9) + dx, (sy > 0 ? y + 9 : y + CH - 9) + dy);
+        g.scale(sx, sy);
+        kose();
+        g.restore();
+      });
+    const m = kartlar![color]!;
+    const [bx, by, bw, bh] = [x + 16, y + 98, CW - 32, 108];
+    const k = Math.min(bw / m.width, bh / m.height);
+    const [mw, mh] = [m.width * k, m.height * k];
+    const [mx, my] = [bx + (bw - mw) / 2, by + (bh - mh) / 2];
+    g.globalAlpha = dark ? 0.4 : 0.8;
+    g.drawImage(isik!, mx + 1.4, my + 1.6, mw, mh);
+    g.globalAlpha = 1;
+    g.drawImage(m, mx, my, mw, mh);
+  };
+
   for (let color = 0; color < 4; color++)
     for (let n = 1; n <= 13; n++)
       at(cellOf(color, n), (x, y) => {
-        veins(x, y, color * 13 + n);
-        motif(x, y, color * 13 + n, color);
         const ink = skin.ink[color]!;
+        if (kartlar) {
+          kart(x, y, color);
+          g.font = `800 ${n > 9 ? 76 : 88}px ${FONT}`;
+          engraved(ink, (dx, dy) => g.fillText(String(n), x + CW / 2 + dx, y + 58 + dy));
+          return;
+        }
+        veins(x, y, color * 13 + n);
+        motif(x, y, color * 13 + n);
         g.font = `800 ${n > 9 ? 104 : 124}px ${FONT}`;
         engraved(ink, (dx, dy) => g.fillText(String(n), x + CW / 2 + dx, y + 88 + dy));
         // Rakamın altındaki boncuk: gerçek okey taşlarındaki küçük işaret.
@@ -500,7 +558,7 @@ export function faceAtlas(skin: TileSkin): THREE.CanvasTexture {
 
   at(CELL.fake, (x, y) => {
     veins(x, y, 99);
-    motif(x, y, 99, 3);
+    motif(x, y, 99);
     engraved(skin.ink[3], (dx, dy) => {
       g.beginPath();
       for (let k = 0; k < 16; k++) {
