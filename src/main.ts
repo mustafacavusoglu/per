@@ -37,6 +37,7 @@ async function boot(): Promise<void> {
   const eq = equippedNow(profile, Date.now());
   const kit = createTileKit(scene.three, eq.tas);
   scene.setCloth(eq.ortu);
+  scene.setRack(eq.tas);
   let skin = eq;
 
   const app: App = {
@@ -56,7 +57,10 @@ async function boot(): Promise<void> {
       audio.setEnabled(profile.settings.sound);
       haptics.setEnabled(profile.settings.haptics);
       const now = equippedNow(profile, Date.now());
-      if (now.tas !== skin.tas) kit.setSkin(now.tas);
+      if (now.tas !== skin.tas) {
+        kit.setSkin(now.tas);
+        scene.setRack(now.tas);
+      }
       if (now.ortu !== skin.ortu) scene.setCloth(now.ortu);
       skin = now;
       scene.render();

@@ -86,22 +86,169 @@ export function shadowTexture(): THREE.CanvasTexture {
   return tex(c);
 }
 
-/** Ahşap ıstaka: damarlı tahta, iki oyuk, pahlı kenar. */
-export function rackTexture(): THREE.CanvasTexture {
+// ---------- desenler: desenli taş setleri hem ıstakaya hem taş yüzlerine çizer ----------
+
+/** Balık pulu: alt alta kaydırılmış yarım daireler (ejder derisi). */
+function scales(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
+  for (let row = 0, yy = y; yy < y + h + r; row++, yy += r * 0.75)
+    for (let xx = x - r + (row % 2) * r; xx < x + w + r; xx += r * 2) {
+      g.beginPath();
+      g.arc(xx, yy, r, 0.15 * Math.PI, 0.85 * Math.PI);
+      g.stroke();
+    }
+}
+
+/** Tek alev dili: tabanı `by`, ucu `h` yukarıda, `lean` kadar yana yatık. */
+function flame(g: CanvasRenderingContext2D, x: number, by: number, w: number, h: number, lean: number): void {
+  g.beginPath();
+  g.moveTo(x - w / 2, by);
+  g.bezierCurveTo(x - w * 0.62, by - h * 0.45, x + lean - w * 0.18, by - h * 0.7, x + lean, by - h);
+  g.bezierCurveTo(x + lean * 0.4 + w * 0.12, by - h * 0.62, x + w * 0.66, by - h * 0.4, x + w / 2, by);
+  g.closePath();
+  g.fill();
+}
+
+/** Lale: üç yaprak, sap ve iki yaprak; (x, y) çiçeğin tabanı, `s` boy. */
+function tulip(g: CanvasRenderingContext2D, x: number, y: number, s: number, petal: string, leaf: string): void {
+  g.save();
+  g.translate(x, y);
+  g.scale(s / 100, s / 100);
+  g.fillStyle = leaf;
+  g.strokeStyle = leaf;
+  g.lineWidth = 6;
+  g.beginPath();
+  g.moveTo(0, 0);
+  g.quadraticCurveTo(4, 50, 0, 95);
+  g.stroke();
+  for (const d of [-1, 1]) {
+    g.beginPath();
+    g.moveTo(0, 88);
+    g.quadraticCurveTo(d * 44, 70, d * 40, 30);
+    g.quadraticCurveTo(d * 18, 58, 0, 70);
+    g.fill();
+  }
+  g.fillStyle = petal;
+  for (const d of [-1, 1]) {
+    g.beginPath();
+    g.moveTo(0, 4);
+    g.bezierCurveTo(d * 40, 2, d * 42, -40, d * 30, -74);
+    g.quadraticCurveTo(d * 20, -42, d * 4, -34);
+    g.closePath();
+    g.fill();
+  }
+  g.beginPath();
+  g.moveTo(0, 6);
+  g.bezierCurveTo(-26, -6, -22, -54, 0, -86);
+  g.bezierCurveTo(22, -54, 26, -6, 0, 6);
+  g.fill();
+  g.restore();
+}
+
+/** Desenli ıstaka: setin kendi renkli cilası ve motifi; düz setlerde ahşap. */
+interface RackLook {
+  base: [string, string, string];
+  motif: 'ejder' | 'alev' | 'lale';
+  /** Motifin ana rengi. */
+  ink: string;
+}
+
+function rackMotif(g: CanvasRenderingContext2D, W: number, H: number, look: RackLook): void {
+  if (look.motif === 'ejder') {
+    g.strokeStyle = look.ink;
+    g.globalAlpha = 0.42;
+    g.lineWidth = 2.4;
+    scales(g, 0, 0, W, H, 26);
+    // Orta şeritte sırtı dikenli ejder gövdesi: dalgalı altın çizgi ve üstünde sivri yüzgeçler.
+    g.globalAlpha = 1;
+    const mid = H / 2 + 4;
+    const yAt = (x: number): number => mid + Math.sin(x / 70) * 9;
+    const body = (w: number, col: string): void => {
+      g.strokeStyle = col;
+      g.lineWidth = w;
+      g.lineCap = 'round';
+      g.beginPath();
+      for (let x = 24; x <= W - 24; x += 8) g.lineTo(x, yAt(x));
+      g.stroke();
+    };
+    // Sırt yüzgeçleri gövdenin arkasında kalır.
+    g.fillStyle = look.ink;
+    for (let x = 44; x < W - 30; x += 30) {
+      g.beginPath();
+      g.moveTo(x - 10, yAt(x - 10) - 4);
+      g.lineTo(x + 8, yAt(x) - 22);
+      g.lineTo(x + 10, yAt(x + 10) - 4);
+      g.fill();
+    }
+    body(18, '#5a3608');
+    body(12, look.ink);
+    // Karın pulları: gövde boyunca kısa koyu çentikler.
+    g.strokeStyle = '#7a4a10';
+    g.lineWidth = 2;
+    for (let x = 30; x < W - 30; x += 12) {
+      g.beginPath();
+      g.arc(x, yAt(x) - 3, 6, 0.2 * Math.PI, 0.8 * Math.PI);
+      g.stroke();
+    }
+  } else if (look.motif === 'alev') {
+    const rnd = noise(11);
+    g.globalCompositeOperation = 'lighter';
+    // Üç kat alev: kırmızı geniş, turuncu orta, sarı ince; alttan ve orta şeritten yükselir.
+    const layers: [string, number, number][] = [
+      ['rgba(255,40,0,0.55)', 46, 1],
+      ['rgba(255,120,0,0.55)', 32, 0.75],
+      ['rgba(255,210,60,0.6)', 18, 0.5],
+    ];
+    for (const by of [H - 4, H / 2 + 14]) {
+      const tall = by > H / 2 + 20 ? 1 : 0.55;
+      // Orta şeritteki alev, taşların arasında göz almasın diye daha sönük.
+      g.globalAlpha = by > H / 2 + 20 ? 1 : 0.5;
+      for (const [col, w, k] of layers) {
+        const gr = g.createLinearGradient(0, by, 0, by - 170 * tall);
+        gr.addColorStop(0, col);
+        gr.addColorStop(1, 'rgba(255,160,0,0)');
+        g.fillStyle = gr;
+        for (let x = 0; x < W + w; x += w * 0.8) flame(g, x + rnd() * 10, by, w, (60 + rnd() * 120) * tall * k + 20, (rnd() - 0.5) * 26);
+      }
+    }
+    g.globalAlpha = 1;
+    // Kıvılcımlar.
+    for (let i = 0; i < 70; i++) {
+      g.fillStyle = `rgba(255,${160 + rnd() * 90},60,${0.3 + rnd() * 0.6})`;
+      g.beginPath();
+      g.arc(rnd() * W, rnd() * H, 1 + rnd() * 2.4, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.globalCompositeOperation = 'source-over';
+  } else {
+    // Çini gibi sıralı laleler; her sıra yarım adım kayar.
+    g.globalAlpha = 0.8;
+    for (let row = 0, y = 92; y < H + 80; row++, y += 108)
+      for (let x = (row % 2) * 64 - 10; x < W + 64; x += 128) tulip(g, x, y, 58, look.ink, '#4f8a5a');
+    g.globalAlpha = 1;
+  }
+  g.globalAlpha = 1;
+}
+
+/** Istaka tuvali: damarlı tahta (ya da setin cilası ve motifi), iki oyuk, pahlı kenar. */
+function rackCanvas(skinId: string): HTMLCanvasElement {
+  const look = SKINS[skinId]?.rack;
   const W = 1024;
   const H = 440;
   const [c, g] = canvas(W, H);
   g.beginPath();
   g.roundRect(4, 4, W - 8, H - 8, 34);
   g.clip();
+  const [b0, b1, b2] = look?.base ?? ['#b9783f', '#9a5f2c', '#6f3f1a'];
   const base = g.createLinearGradient(0, 0, 0, H);
-  base.addColorStop(0, '#b9783f');
-  base.addColorStop(0.5, '#9a5f2c');
-  base.addColorStop(1, '#6f3f1a');
+  base.addColorStop(0, b0);
+  base.addColorStop(0.5, b1);
+  base.addColorStop(1, b2);
   g.fillStyle = base;
   g.fillRect(0, 0, W, H);
   const rnd = noise(3);
-  for (let i = 0; i < 150; i++) {
+  // Desenli ıstakada damar yerine motif çizilir.
+  if (look) rackMotif(g, W, H, look);
+  for (let i = 0; i < (look ? 0 : 150); i++) {
     const y = rnd() * H;
     const amp = 2 + rnd() * 5;
     const ph = rnd() * 6;
@@ -140,7 +287,30 @@ export function rackTexture(): THREE.CanvasTexture {
   edge.addColorStop(1, 'rgba(0,0,0,0.42)');
   g.fillStyle = edge;
   g.fillRect(0, H - 40, W, 40);
-  return tex(c);
+  if (look) {
+    // Altın kenar çizgisi: desenli ıstakayı ahşaptan ayırır.
+    g.strokeStyle = look.ink;
+    g.globalAlpha = 0.8;
+    g.lineWidth = 4;
+    g.beginPath();
+    g.roundRect(14, 14, W - 28, H - 28, 26);
+    g.stroke();
+    g.globalAlpha = 1;
+  }
+  return c;
+}
+
+export const rackTexture = (skinId: string): THREE.CanvasTexture => tex(rackCanvas(skinId));
+
+const previews = new Map<string, string>();
+/** Mağaza önizlemesi: setin ıstakası küçük bir resim olarak (önbellekli). */
+export function rackPreview(skinId: string): string {
+  if (!previews.has(skinId)) {
+    const [c, g] = canvas(160, 110);
+    g.drawImage(rackCanvas(skinId), 0, 0, 1024, 440, -20, 0, 256, 110);
+    previews.set(skinId, c.toDataURL());
+  }
+  return previews.get(skinId)!;
 }
 
 export interface TileSkin {
@@ -152,6 +322,8 @@ export interface TileSkin {
   sheen?: string;
   /** Mermer damarı rengi. */
   vein?: string;
+  /** Desenli set: ıstakanın cilası ve motifi. Taş yüzlerine de aynı motif hafifçe çizilir. */
+  rack?: RackLook;
 }
 
 export const SKINS: Record<string, TileSkin> = {
@@ -160,6 +332,24 @@ export const SKINS: Record<string, TileSkin> = {
   'tas.abanoz': { body: ['#6b635c', '#2f2a27', '#0e0c0b'], ink: ['#ff6b5e', '#f1ead9', '#6ea8ff', '#ffc94a'] },
   'tas.mermer': { body: ['#ffffff', '#eceef0', '#9aa1a8'], ink: ['#c92a2a', '#22252a', '#1f5fc4', '#c88a0a'], vein: 'rgba(110,120,135,0.35)' },
   'tas.usta': { body: ['#3f7d63', '#1d4a3a', '#082017'], ink: ['#ff8a7a', '#f6efe0', '#8cc0ff', '#f4c95d'] },
+  'tas.ejder': {
+    body: ['#4f6b60', '#1b2a25', '#050b09'],
+    ink: ['#ff6b5e', '#f3ead6', '#7ab4ff', '#ffcf4a'],
+    sheen: '#e0b050',
+    rack: { base: ['#8a1a16', '#560c0a', '#2a0504'], motif: 'ejder', ink: '#e8b85a' },
+  },
+  'tas.alev': {
+    body: ['#4a3a34', '#1e1614', '#070404'],
+    ink: ['#ff6a45', '#fff1e0', '#74bbff', '#ffd23f'],
+    sheen: '#ff7a1a',
+    rack: { base: ['#2e1a12', '#170b07', '#050202'], motif: 'alev', ink: '#ff9a2e' },
+  },
+  'tas.lale': {
+    body: ['#fff6f9', '#f5d2de', '#c47f98'],
+    ink: ['#d0213a', '#2b1f2a', '#2457c9', '#b87400'],
+    sheen: '#ffd6e6',
+    rack: { base: ['#f4afc4', '#dc7896', '#a9466a'], motif: 'lale', ink: '#b8326a' },
+  },
 };
 
 /** Matcap: taşın ışığını tek bir küre resmi belirler; ışık hesabı yok, çok ucuz. */
@@ -229,10 +419,39 @@ export function faceAtlas(skin: TileSkin): THREE.CanvasTexture {
     }
   };
 
+  /** Desenli setin motifi taş yüzünde: rakamın okunmasını bozmayacak kadar soluk, çoğu kenarlarda. */
+  const motif = (x: number, y: number, seed: number): void => {
+    const look = skin.rack;
+    if (!look) return;
+    g.save();
+    g.beginPath();
+    g.roundRect(x + 6, y + 6, CW - 12, CH - 12, 18);
+    g.clip();
+    if (look.motif === 'ejder') {
+      g.strokeStyle = look.ink;
+      g.globalAlpha = 0.22;
+      g.lineWidth = 2;
+      scales(g, x, y, CW, CH, 16);
+    } else if (look.motif === 'alev') {
+      const rnd = noise(seed);
+      const gr = g.createLinearGradient(0, y + CH, 0, y + CH - 120);
+      gr.addColorStop(0, 'rgba(255,90,0,0.5)');
+      gr.addColorStop(1, 'rgba(255,160,0,0)');
+      g.fillStyle = gr;
+      for (let k = 0; k < 6; k++) flame(g, x + 6 + k * 30 + rnd() * 8, y + CH, 34, 50 + rnd() * 60, (rnd() - 0.5) * 16);
+    } else {
+      g.globalAlpha = 0.55;
+      tulip(g, x + 26, y + 42, 26, look.ink, 'rgba(120,150,90,0.9)');
+      tulip(g, x + CW - 26, y + 42, 26, look.ink, 'rgba(120,150,90,0.9)');
+    }
+    g.restore();
+  };
+
   for (let color = 0; color < 4; color++)
     for (let n = 1; n <= 13; n++)
       at(cellOf(color, n), (x, y) => {
         veins(x, y, color * 13 + n);
+        motif(x, y, color * 13 + n);
         const ink = skin.ink[color]!;
         g.font = `800 ${n > 9 ? 104 : 124}px ${FONT}`;
         engraved(ink, (dx, dy) => g.fillText(String(n), x + CW / 2 + dx, y + 88 + dy));
@@ -247,6 +466,7 @@ export function faceAtlas(skin: TileSkin): THREE.CanvasTexture {
 
   at(CELL.fake, (x, y) => {
     veins(x, y, 99);
+    motif(x, y, 99);
     engraved(skin.ink[3], (dx, dy) => {
       g.beginPath();
       for (let k = 0; k < 16; k++) {

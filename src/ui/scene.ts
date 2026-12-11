@@ -28,6 +28,8 @@ export interface Scene {
   setCloth(id: string): void;
   /** Istaka tahtasını verilen dünya dikdörtgenine yerleştirir. */
   placeRack(x: number, y: number, w: number, h: number): void;
+  /** Istakayı taş setinin ıstakasıyla değiştirir (desenli setlerde cila ve motif). */
+  setRack(skinId: string): void;
   /** Son saniyenin ortalama kare süresi (ms); ölçüm için. */
   frameMs(): number;
 }
@@ -47,7 +49,7 @@ export function createScene(canvas: HTMLCanvasElement): Scene {
 
   const rackShadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: shadowTexture(), transparent: true, opacity: 0.55, depthWrite: false }));
   rackShadow.position.z = 0.002;
-  const rack = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: rackTexture(), transparent: true, depthWrite: false }));
+  const rack = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: rackTexture('tas.fildisi'), transparent: true, depthWrite: false }));
   rack.position.z = 0.004;
   rack.renderOrder = 1;
   three.add(rackShadow, rack);
@@ -136,6 +138,14 @@ export function createScene(canvas: HTMLCanvasElement): Scene {
       const m = cloth.material;
       m.map?.dispose();
       m.map = clothTexture(id);
+      m.needsUpdate = true;
+      dirty = true;
+      wake();
+    },
+    setRack: (skinId) => {
+      const m = rack.material;
+      m.map?.dispose();
+      m.map = rackTexture(skinId);
       m.needsUpdate = true;
       dirty = true;
       wake();

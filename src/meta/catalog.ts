@@ -22,6 +22,10 @@ export const COSMETICS: Cosmetic[] = [
   { id: 'tas.abanoz', kind: 'tas', lokum: 600, tl: 59.99, usd: 1.99 },
   { id: 'tas.mermer', kind: 'tas', lokum: 900, tl: 59.99, usd: 1.99 },
   { id: 'tas.usta', kind: 'tas', destekci: true },
+  // Desenli setler: ıstakası da setle değişir.
+  { id: 'tas.ejder', kind: 'tas', lokum: 1200, tl: 59.99, usd: 1.99 },
+  { id: 'tas.alev', kind: 'tas', lokum: 1200, tl: 59.99, usd: 1.99 },
+  { id: 'tas.lale', kind: 'tas', lokum: 1200, tl: 59.99, usd: 1.99 },
   { id: DEFAULT_ORTU, kind: 'ortu' },
   { id: 'ortu.bordo', kind: 'ortu', lokum: 300, tl: 29.99, usd: 0.99 },
   { id: 'ortu.lacivert', kind: 'ortu', lokum: 300, tl: 29.99, usd: 0.99 },

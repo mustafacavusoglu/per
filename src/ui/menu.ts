@@ -13,7 +13,7 @@ import { actions, el, q, sheet } from './dom.ts';
 import { haptics } from './haptics.ts';
 import { icon } from './icons.ts';
 import { emblem, miniTile, mudDesc, mudName, price } from './parts.ts';
-import { CLOTHS, SKINS } from './textures.ts';
+import { CLOTHS, rackPreview, SKINS } from './textures.ts';
 
 declare const __VERSION__: string;
 
@@ -125,7 +125,9 @@ export function createMenu(app: App): Menu {
         return `<span class="swatch" style="background:radial-gradient(circle at 40% 30%, ${hi}, ${lo})"></span>`;
       }
       const sk = SKINS[c.id] ?? SKINS['tas.fildisi']!;
-      return `<span class="swatch" style="background:rgba(255,255,255,.06)"><span class="mt" style="background:linear-gradient(${sk.body[0]},${sk.body[1]});color:${sk.ink[0]};box-shadow:0 2px 0 ${sk.body[2]}">7</span></span>`;
+      // Desenli sette önizlemenin arkasında setin ıstakası görünür.
+      const bg = sk.rack ? `url(${rackPreview(c.id)}) center/cover` : 'rgba(255,255,255,.06)';
+      return `<span class="swatch" style="background:${bg}"><span class="mt" style="background:linear-gradient(${sk.body[0]},${sk.body[1]});color:${sk.ink[0]};box-shadow:0 2px 0 ${sk.body[2]}">7</span></span>`;
     };
     const draw = (): void => {
       const now = Date.now();
@@ -140,7 +142,7 @@ export function createMenu(app: App): Menu {
             ? `<button class="btn sm pri" data-a="equip" data-id="${c.id}">${t('magaza.kusan')}</button>`
             : (c.tl && app.billing ? `<button class="btn sm ok price" data-a="buy" data-id="p.${c.id}">${price(c.tl, c.usd ?? 0.99)}</button>` : '') +
               (c.lokum ? `<button class="btn sm ok" data-a="lokum" data-id="${c.id}" ${p.lokum < c.lokum ? 'disabled' : ''}>${icon('cube', 16)} ${fmt(c.lokum)}</button>` : '');
-        const sub = can ? '' : c.destekci ? t('magaza.destekciOzel') : c.tl && !app.billing ? price(c.tl, c.usd ?? 0.99) : '';
+        const sub = [can ? '' : c.destekci ? t('magaza.destekciOzel') : c.tl && !app.billing ? price(c.tl, c.usd ?? 0.99) : '', SKINS[c.id]?.rack ? t('magaza.desenli') : ''].filter(Boolean).join(' · ');
         return `<div class="card">${swatch(c)}<div class="body"><b>${t(`cos.${c.id}`)}</b>${sub ? `<span>${sub}</span>` : ''}</div>${btn}</div>`;
       };
       panel.innerHTML = `
