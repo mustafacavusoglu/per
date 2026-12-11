@@ -19,6 +19,7 @@ import { haptics } from './ui/haptics.ts';
 import { createMenu } from './ui/menu.ts';
 import { createScene } from './ui/scene.ts';
 import { createTable } from './ui/table.ts';
+import { loadSkinImages } from './ui/textures.ts';
 import { createTileKit } from './ui/tiles3d.ts';
 
 async function boot(): Promise<void> {
@@ -31,6 +32,8 @@ async function boot(): Promise<void> {
   setLang(profile.settings.lang);
   // Taş yüzleri tuvale Rubik ile çizilir; yazı tipi gelmeden atlas üretilmemeli.
   await document.fonts.load('800 64px "Rubik Variable"').catch(() => {});
+  // Desenli taş setlerinin resimleri: dokular senkron çizildiği için önce yüklenir.
+  await loadSkinImages();
 
   const ui = document.getElementById('ui')!;
   const scene = createScene(document.getElementById('gl') as HTMLCanvasElement);

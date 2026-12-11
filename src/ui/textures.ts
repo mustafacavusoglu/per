@@ -150,7 +150,27 @@ interface RackLook {
   motif: 'ejder' | 'alev' | 'lale';
   /** Motifin ana rengi. */
   ink: string;
+  /** Yapay zekâyla çizilmiş ıstaka ve taş yüzü resimleri; yüklenemezse kodla çizilen motife düşülür. */
+  img?: string;
+  tasImg?: string;
 }
+
+const skinImgs = new Map<string, CanvasImageSource>();
+type Loader = (src: string) => Promise<CanvasImageSource>;
+const browserLoad: Loader = (src) =>
+  new Promise((ok, no) => {
+    const i = new Image();
+    i.onload = () => ok(i);
+    i.onerror = no;
+    i.src = src;
+  });
+
+/** Desenli setlerin resimlerini yükler. Dokular senkron çizildiği için açılışta bir kez beklenir. */
+export async function loadSkinImages(load: Loader = browserLoad): Promise<void> {
+  const srcs = Object.values(SKINS).flatMap((s) => [s.rack?.img, s.rack?.tasImg]).filter((x): x is string => !!x);
+  await Promise.all(srcs.map((src) => load(src).then((im) => void skinImgs.set(src, im), () => {})));
+}
+const imgOf = (src?: string): CanvasImageSource | undefined => (src ? skinImgs.get(src) : undefined);
 
 function rackMotif(g: CanvasRenderingContext2D, W: number, H: number, look: RackLook): void {
   if (look.motif === 'ejder') {
@@ -246,8 +266,10 @@ function rackCanvas(skinId: string): HTMLCanvasElement {
   g.fillStyle = base;
   g.fillRect(0, 0, W, H);
   const rnd = noise(3);
-  // Desenli ıstakada damar yerine motif çizilir.
-  if (look) rackMotif(g, W, H, look);
+  // Desenli ıstakada damar yerine resim (yoksa kodla çizilen motif).
+  const art = imgOf(look?.img);
+  if (art) g.drawImage(art, 0, 0, W, H);
+  else if (look) rackMotif(g, W, H, look);
   for (let i = 0; i < (look ? 0 : 150); i++) {
     const y = rnd() * H;
     const amp = 2 + rnd() * 5;
@@ -287,7 +309,7 @@ function rackCanvas(skinId: string): HTMLCanvasElement {
   edge.addColorStop(1, 'rgba(0,0,0,0.42)');
   g.fillStyle = edge;
   g.fillRect(0, H - 40, W, 40);
-  if (look) {
+  if (look && !art) {
     // Altın kenar çizgisi: desenli ıstakayı ahşaptan ayırır.
     g.strokeStyle = look.ink;
     g.globalAlpha = 0.8;
@@ -326,6 +348,9 @@ export interface TileSkin {
   rack?: RackLook;
 }
 
+/** Desenli setin resmi (Vite derlemede dosya adını kendisi çözer). */
+const art = (name: string): string => new URL(`./skins/${name}.jpg`, import.meta.url).href;
+
 export const SKINS: Record<string, TileSkin> = {
   'tas.fildisi': { body: ['#fffaf0', '#efe3c8', '#a8946a'], ink: ['#d0312b', '#26262b', '#2463cf', '#d4940c'] },
   'tas.sedef': { body: ['#ffffff', '#e9e6f2', '#9b93b8'], ink: ['#cf2f5b', '#2b2a3a', '#2b62d6', '#c98a12'], sheen: '#bfe9ff' },
@@ -336,19 +361,19 @@ export const SKINS: Record<string, TileSkin> = {
     body: ['#4f6b60', '#1b2a25', '#050b09'],
     ink: ['#ff6b5e', '#f3ead6', '#7ab4ff', '#ffcf4a'],
     sheen: '#e0b050',
-    rack: { base: ['#8a1a16', '#560c0a', '#2a0504'], motif: 'ejder', ink: '#e8b85a' },
+    rack: { base: ['#8a1a16', '#560c0a', '#2a0504'], motif: 'ejder', ink: '#e8b85a', img: art('ejder-istaka'), tasImg: art('ejder-tas') },
   },
   'tas.alev': {
     body: ['#4a3a34', '#1e1614', '#070404'],
     ink: ['#ff6a45', '#fff1e0', '#74bbff', '#ffd23f'],
     sheen: '#ff7a1a',
-    rack: { base: ['#2e1a12', '#170b07', '#050202'], motif: 'alev', ink: '#ff9a2e' },
+    rack: { base: ['#2e1a12', '#170b07', '#050202'], motif: 'alev', ink: '#ff9a2e', img: art('alev-istaka'), tasImg: art('alev-tas') },
   },
   'tas.lale': {
     body: ['#fff6f9', '#f5d2de', '#c47f98'],
     ink: ['#d0213a', '#2b1f2a', '#2457c9', '#b87400'],
     sheen: '#ffd6e6',
-    rack: { base: ['#f4afc4', '#dc7896', '#a9466a'], motif: 'lale', ink: '#b8326a' },
+    rack: { base: ['#f4afc4', '#dc7896', '#a9466a'], motif: 'lale', ink: '#b8326a', img: art('lale-istaka'), tasImg: art('lale-tas') },
   },
 };
 
@@ -427,7 +452,20 @@ export function faceAtlas(skin: TileSkin): THREE.CanvasTexture {
     g.beginPath();
     g.roundRect(x + 6, y + 6, CW - 12, CH - 12, 18);
     g.clip();
-    if (look.motif === 'ejder') {
+    const art = imgOf(look.tasImg);
+    if (art) {
+      // Açık gövdede desen rakamla yarışır (pembe lale, kırmızı rakam): resim soluk, rakamın arkası daha sakin.
+      g.globalAlpha = dark ? 1 : 0.6;
+      g.drawImage(art, x + 6, y + 6, CW - 12, CH - 12);
+      g.globalAlpha = 1;
+      // Rakamın arkası sakin kalsın: ortada gövde renginde yumuşak bir leke.
+      const v = g.createRadialGradient(x + CW / 2, y + 100, 10, x + CW / 2, y + 100, dark ? 92 : 104);
+      v.addColorStop(0, skin.body[1] + (dark ? 'b0' : 'f0'));
+      v.addColorStop(dark ? 1 : 0.55, skin.body[1] + (dark ? '00' : 'c0'));
+      v.addColorStop(1, skin.body[1] + '00');
+      g.fillStyle = v;
+      g.fillRect(x, y, CW, CH);
+    } else if (look.motif === 'ejder') {
       g.strokeStyle = look.ink;
       g.globalAlpha = 0.22;
       g.lineWidth = 2;
