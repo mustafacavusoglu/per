@@ -20,12 +20,15 @@ export interface Okey {
   wild: boolean;
 }
 
-export function buildDeck(): Tile[] {
-  const deck: Tile[] = [];
+export function buildDeck(mod: { cikan?: number; ek: number[] } = { ek: [] }): Tile[] {
+  let deck: Tile[] = [];
   let id = 0;
   for (let copy = 0; copy < 2; copy++)
     for (let c = 0; c < COLOR_COUNT; c++) for (let n = 1; n <= MAX_NUM; n++) deck.push({ id: id++, c, n });
   deck.push({ id: id++, c: 0, n: 0, fake: true }, { id: id++, c: 0, n: 0, fake: true });
+  // Deste ürünleri: eklenen sayılar her renkten bir taş getirir, çıkarılan renk en son ayıklanır.
+  for (const n of mod.ek) for (let c = 0; c < COLOR_COUNT; c++) deck.push({ id: id++, c, n });
+  if (mod.cikan != null) deck = deck.filter((t) => t.fake || t.c !== mod.cikan);
   return deck;
 }
 

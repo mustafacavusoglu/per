@@ -1,11 +1,11 @@
 // Oyun ekranı: HUD, per açma ve puan sayımı, taş değiştirme, ödül, dükkân, tur sonu.
 import { CFG, PER_BASE } from '../game/config.ts';
 import { bestSlots } from '../game/hint.ts';
+import { ustaArgKey } from '../game/ustalar.ts';
 import { mudavimById } from '../game/mudavimler.ts';
 import { PER_KINDS, type PerKind } from '../game/per.ts';
-import { buyCay, buyMudavim, collect, currentUsta, discard, leaveShop, play, preview, reroll, sellMudavim, sellValue } from '../game/run.ts';
-import { isWild } from '../game/tiles.ts';
-import type { Phase, Reward, ScoreResult } from '../game/types.ts';
+import { buyCay, buyDeste, buyIkram, buyMudavim, canDraw, chooseStarter, collect, currentUsta, cayCost, discard, drawTile, ikramCost, leaveShop, play, preview, reroll, sellMudavim, sellValue, tableTarget, tick } from '../game/run.ts';
+import type { DesteUrun, Phase, Reward, ScoreResult } from '../game/types.ts';
 import { fmt, t } from '../i18n/index.ts';
 import { onCollected, onPlay, onRunEnd, onTableCleared } from '../meta/progress.ts';
 import { type MetaRun, saveRun } from '../meta/save.ts';
@@ -33,7 +33,7 @@ export function createGame(app: App): Game {
         <div class="pill fis">${icon('coins', 18)}<b></b></div>
       </header>
       <section class="score">
-        <div class="row"><div class="total">0</div><div class="target">${t('hud.hedef')}<b></b></div></div>
+        <div class="row"><div class="total">0</div><div class="sure" hidden>${icon('hourglass', 18)}<b></b></div><div class="target">${t('hud.hedef')}<b></b></div></div>
         <div class="bar"><i></i></div>
         <div class="usta" hidden>${icon('lightning', 18)}<span></span></div>
       </section>
@@ -47,6 +47,7 @@ export function createGame(app: App): Game {
       <div class="zone-rack"></div>
       <footer class="actions">
         <button class="btn" data-a="discard"></button>
+        <button class="btn cek" data-a="cek" hidden></button>
         <button class="btn pri" data-a="play"></button>
       </footer>
     </div>`);
@@ -64,6 +65,8 @@ export function createGame(app: App): Game {
   const $calc = q(root, '.calc');
   const $play = q<HTMLButtonElement>(root, '[data-a=play]');
   const $discard = q<HTMLButtonElement>(root, '[data-a=discard]');
+  const $cek = q<HTMLButtonElement>(root, '[data-a=cek]');
+  const $sure = q(root, '.score .sure');
 
   let run!: MetaRun;
   let busy = true;
@@ -75,16 +78,28 @@ export function createGame(app: App): Game {
     app.saveProfile();
   };
 
+  /** Bir katın ustası: adı ve kuralı (Renk Körü'nün rengi tur başında bellidir). */
+  const ustaLine = (kat: number): string => {
+    const id = run.bosses[kat]!;
+    return `<b>${t(`usta.${id}.ad`)}</b> · ${t(`usta.${id}.ne`, t(ustaArgKey(run, kat)))}`;
+  };
+  const desteAd = (u: DesteUrun): string => (u.t === 'cikar' ? t('deste.cikar', t(`renk.${u.c}`)) : t('deste.ekle', u.n));
+  /** Sekiz kahvehanenin ustaları: oyuncu kurgusunu yoldaki ustalara göre seçer. */
+  const ustaYolu = (): string =>
+    `<details class="yol"><summary>${t('hud.yol')}</summary>${run.bosses.map((_, k) => `<p class="${k < run.kat ? 'gecti' : k === run.kat ? 'simdi' : ''}">${k + 1}. ${ustaLine(k)}</p>`).join('')}</details>`;
+
   // ---------- HUD ----------
   function hud(): void {
-    $where.innerHTML = `<b>${t('hud.kat', run.kat + 1, CFG.katlar)}</b><span>${t(`masa.${run.masa}`)}${run.daily ? ` · ${t('menu.gunluk')}` : ''} · ${t('hud.deste', run.deck.length)}</span>`;
+    $where.innerHTML = `<b>${t('hud.kat', run.kat + 1, CFG.katlar)}</b><span>${t(`masa.${run.masa}`)}${run.daily ? ` · ${t('menu.gunluk')}` : ''}${run.sure != null ? ` · ${t('hud.sureli')}` : ''} · ${t('hud.deste', run.deck.length)}</span>`;
+    sureHud();
     $fis.textContent = fmt(run.fis);
     $total.textContent = fmt(run.score);
     $target.textContent = fmt(run.target);
     $bar.style.transform = `scaleX(${Math.min(1, run.score / run.target)})`;
-    const usta = currentUsta(run);
-    $usta.hidden = !usta;
-    if (usta) q(root, '.usta span').innerHTML = `<b>${t(`usta.${usta}.ad`)}</b> · ${t(`usta.${usta}.ne`, t(`renk.${run.rule.deadColor ?? 0}`))}`;
+    // Usta ilk masadan görünür: oyuncu ona hazırlanarak oynar. Usta masasında şerit parlar.
+    $usta.hidden = false;
+    $usta.classList.toggle('ileride', !currentUsta(run));
+    q(root, '.usta span').innerHTML = (currentUsta(run) ? '' : `${t('hud.ustaIleride')} `) + ustaLine(run.kat);
     seats();
     q(root, '.okey span').textContent = t('hud.okey');
     q(root, '.okey-tile').innerHTML = miniTile(run.okey.c, run.okey.n, run.okey.wild);
@@ -95,6 +110,8 @@ export function createGame(app: App): Game {
 
   function seats(): void {
     $seats.innerHTML = Array.from({ length: CFG.seats }, (_, i) => seatHtml(run.mudavimler[i], i, run)).join('');
+    // Yorgun Usta'nın uyuttuğu müdavim soluk görünür.
+    for (const i of run.rule.uyuyan ?? []) $seats.children[i]?.classList.add('uyuyor');
   }
 
   function selection(slots: number[]): void {
@@ -107,18 +124,31 @@ export function createGame(app: App): Game {
       $calc.innerHTML = `<b class="p">${fmt(res.basePuan)}</b>×<b class="c">${fmt(res.baseCarpan)}</b>`;
     } else {
       // Per değilse büyük olasılıkla değiştirilecek; sınırın üstündeyse "Değiştir"in neden kapalı olduğunu söyle.
-      $name.textContent = slots.length > CFG.maxDiscard ? t('hud.enCok', CFG.maxDiscard) : t(slots.length ? 'per.degil' : 'per.sec');
+      $name.innerHTML = slots.length > CFG.maxDiscard ? t('hud.enCok', CFG.maxDiscard) : slots.length > 1 ? `${t('per.degil')}<small class="ne">${t('per.degilNe')}</small>` : t(slots.length ? 'per.degil' : 'per.sec');
       $calc.innerHTML = '';
     }
     $play.disabled = busy || !res;
     $discard.disabled = busy || !slots.length || slots.length > CFG.maxDiscard || run.discards <= 0;
+    // Taş Çek yalnız ıstakada tekten büyük per yokken görünür.
+    $cek.hidden = !canDraw(run);
+    $cek.innerHTML = `${t('hud.cek')}<i>${CFG.cek.max - (run.cekilen ?? 0)}</i>`;
+    $cek.disabled = busy;
+  }
+
+  /** Süreli turda kalan süre (m:ss); son 15 saniyede kırmızı. */
+  function sureHud(): void {
+    $sure.hidden = run.sure == null;
+    if (run.sure == null) return;
+    const sn = Math.ceil(run.sure / 1000);
+    q($sure, 'b').textContent = `${Math.floor(sn / 60)}:${String(sn % 60).padStart(2, '0')}`;
+    $sure.classList.toggle('az', sn <= 15);
   }
   app.onSelect = (slots) => run && selection(slots);
   app.onRack = () => saveRun(run);
 
-  const coach = (key?: string): void => {
+  const coach = (key?: string, ...a: (string | number)[]): void => {
     $coach.classList.toggle('on', !!key);
-    if (key) $coach.textContent = t(key);
+    if (key) $coach.textContent = t(key, ...a);
   };
 
   const center = (node: Element): { x: number; y: number } => {
@@ -131,7 +161,7 @@ export function createGame(app: App): Game {
     app.table.setInput(!on);
     // Kilitlenirken ıstaka play()/discard() ile değişmiş olabilir; eski seçimle etiketi yeniden hesaplama.
     if (on) {
-      $play.disabled = $discard.disabled = true;
+      $play.disabled = $discard.disabled = $cek.disabled = true;
       return;
     }
     setTimeScale(1);
@@ -250,6 +280,14 @@ export function createGame(app: App): Game {
         audio.tick(step);
         haptics.tick();
         tick($p, puan);
+      } else if (ev.t === 'usta') {
+        // Usta kuralı çarpanı böler: şerit parlar, çarpan düşer.
+        const at = center($usta);
+        carpan = ev.to;
+        pop(app.ui, at.x, at.y + 30, t('pop.bol', ev.div), 'x');
+        audio.xmult();
+        haptics.heavy();
+        tick($c, carpan);
       } else {
         const seat = $seats.children[ev.seat] as HTMLElement;
         seat.classList.remove('hit');
@@ -308,19 +346,75 @@ export function createGame(app: App): Game {
     lock(false);
   }
 
+  // ---------- taş çekme ----------
+  async function doDraw(): Promise<void> {
+    if (busy) return;
+    if (!drawTile(run)) return refuse();
+    lock(true);
+    coach();
+    saveRun(run);
+    haptics.medium();
+    try {
+      await app.table.sync(run);
+    } catch (err) {
+      console.error(err);
+    }
+    hud();
+    lock(false);
+  }
+
+  // ---------- süreli tur ----------
+  /** Süre yalnız oyuncu hamle düşünürken akar: sayım, dağıtma, pencereler (dükkân, duraklatma) ve arka planda durur. */
+  // ponytail: duraklatma penceresi ıstakayı gizlemez; duraklatıp düşünmek mümkün. Sorun olursa duraklatmada ıstakayı karart.
+  let last = performance.now();
+  let saved = 0;
+  setInterval(() => {
+    const now = performance.now();
+    // Arka planda zamanlayıcı seyrekleşir; dönüşte sıçrama olmasın diye adım 1 sn ile sınırlı.
+    const dt = Math.min(now - last, 1000);
+    last = now;
+    if (!run || run.sure == null || busy || document.hidden || !root.classList.contains('on') || app.ui.querySelector('.sheet.on')) return;
+    if (tick(run, dt)) return void timeUp();
+    sureHud();
+    if (now - saved > 3000) {
+      saved = now;
+      saveRun(run);
+    }
+  }, 250);
+  document.addEventListener('visibilitychange', () => document.hidden && run?.sure != null && run.phase === 'masa' && saveRun(run));
+
+  async function timeUp(): Promise<void> {
+    lock(true);
+    coach();
+    sureHud();
+    const end = onRunEnd(p, run, false, Date.now());
+    saveRun(null);
+    app.saveProfile();
+    audio.lose();
+    haptics.error();
+    try {
+      await app.table.flyOut(run.rack.filter((x) => !!x));
+    } catch (err) {
+      console.error(err);
+    }
+    endSheet(false, end, true);
+  }
+
   // ---------- öğretici ----------
   function tutorialStep(): void {
     if (tut < 0) return;
     const step = tut++;
     if (step === 0) {
-      const slots = bestSlots(run, true);
-      app.table.hint(slots.length ? slots : bestSlots(run));
-      coach('coach.seri');
+      const slots = bestSlots(run);
+      const kind = preview(run, slots)?.per.kind;
+      app.table.hint(slots);
+      coach(kind === 'seri' ? 'coach.seri' : kind === 'kume' ? 'coach.kume' : 'coach.yok');
     } else if (step === 1) {
       app.table.hint(bestSlots(run));
-      coach('coach.hedef');
+      coach('coach.hedef', run.hands);
     } else if (step === 2 && run.discards > 0) coach('coach.degistir');
-    else if (step === 3) coach(run.rack.some((x) => x && isWild(x, run.okey)) ? 'coach.okey' : 'coach.surukle');
+    else if (step === 3) coach('coach.okey');
+    else if (step === 4) coach('coach.surukle');
   }
 
   // ---------- pencereler ----------
@@ -352,6 +446,9 @@ export function createGame(app: App): Game {
        <div class="lines">
          <div><span>${t('odul.masa')}</span><b class="gain">+${rw.masa}</b></div>
          <div><span>${t('odul.el')}</span><b class="gain">+${rw.el}</b></div>
+         ${rw.degis ? `<div><span>${t('odul.degis')}</span><b class="gain">+${rw.degis}</b></div>` : ''}
+         ${rw.sure ? `<div><span>${t('odul.sure')}</span><b class="gain">+${rw.sure}</b></div>` : ''}
+         ${rw.cek ? `<div><span>${t('odul.cek')}</span><b>${rw.cek}</b></div>` : ''}
          ${rw.mudavim ? `<div><span>${t('odul.mudavim')}</span><b class="gain">+${rw.mudavim}</b></div>` : ''}
          <div class="sum"><span>${t('odul.toplam')}</span><b class="gain">${icon('coins', 20)} +${rw.total}</b></div>
        </div>
@@ -401,15 +498,34 @@ export function createGame(app: App): Game {
           .map((kind, i) =>
             kind
               ? `<div class="card"><span class="cay-emb">${icon(CAY_ICON[kind], 28)}</span><div class="body"><b>${t(`cay.${kind}`)}</b><span>${t('cay.ne', t(kind === 'seri' ? 'per.seriAd' : `per.${kind}`), PER_BASE[kind].lvPuan, PER_BASE[kind].lvCarpan)}</span></div>
-                 <button class="btn sm ok price" data-a="cay" data-i="${i}" ${run.fis < CFG.cayCost ? 'disabled' : ''}>${icon('coins', 16)} ${CFG.cayCost}</button></div>`
+                 <button class="btn sm ok price" data-a="cay" data-i="${i}" ${run.fis < cayCost(run, kind) ? 'disabled' : ''}>${icon('coins', 16)} ${cayCost(run, kind)}</button></div>`
               : `<div class="card sold"><div class="body"><b>${t('dukkan.bos')}</b></div></div>`,
           )
+          .join('')}
+        <h3>${t('deste.baslik')}</h3>
+        ${
+          shop.deste
+            ? `<div class="card"><span class="cay-emb">${icon('cube', 28)}</span><div class="body"><b>${desteAd(shop.deste)}</b><span>${t('deste.ne')}</span></div>
+               <button class="btn sm ok price" data-a="deste" ${run.fis < CFG.desteCost ? 'disabled' : ''}>${icon('coins', 16)} ${CFG.desteCost}</button></div>`
+            : `<div class="card sold"><div class="body"><b>${t('dukkan.bos')}</b></div></div>`
+        }
+        ${run.deste ? `<p class="note">${t('deste.simdi', [run.deste.cikan != null ? t('deste.yok', t(`renk.${run.deste.cikan}`)) : '', run.deste.ek.length ? t('deste.ek', run.deste.ek.join(', ')) : ''].filter(Boolean).join(' · '))}</p>` : ''}
+        <h3>${t('ikram.baslik')}</h3>
+        ${(['el', 'degis'] as const)
+          .map((k) => {
+            const cost = ikramCost(run, k);
+            const { n } = CFG.ikram[k];
+            const var_ = !!run.ikram?.[k];
+            return `<div class="card${var_ ? ' sold' : ''}"><span class="cay-emb">${icon(k === 'el' ? 'hand-tap' : 'arrows-clockwise', 28)}</span><div class="body"><b>${t(`ikram.${k}`, n)}</b><span>${t(var_ ? 'ikram.alindi' : 'ikram.ne', CFG.ikramArtis)}</span></div>
+              ${var_ ? '' : `<button class="btn sm ok price" data-a="ikram" data-k="${k}" ${run.fis < cost ? 'disabled' : ''}>${icon('coins', 16)} ${cost}</button>`}</div>`;
+          })
           .join('')}
         <h3>${t('dukkan.masan')}</h3>
         <div class="seats in-sheet">${Array.from({ length: CFG.seats }, (_, i) => seatHtml(run.mudavimler[i], i, run)).join('')}</div>
         <div class="levels" style="margin-top:8px">${PER_KINDS.map((k) => `<div>${t(k === 'seri' ? 'per.seriAd' : `per.${k}`)}<small>${t('per.sv', run.levels[k] + 1)}</small></div>`).join('')}</div>
+        ${ustaYolu()}
         <div class="stack foot">
-          <p class="note">${t('dukkan.sirada', t(`masa.${run.masa}`), fmt(Math.round((CFG.targets[run.kat]! * CFG.masaMult[run.masa]!) / 10) * 10))}${usta ? ` · <b>${t(`usta.${usta}.ad`)}</b>` : ''}</p>
+          <p class="note">${t('dukkan.sirada', t(`masa.${run.masa}`), fmt(tableTarget(run)))}${usta ? `<br>${ustaLine(run.kat)}` : ''}</p>
           <button class="btn pri" data-a="next">${t('dukkan.sonraki')} ${icon('arrow-right', 20)}</button>
         </div>`;
     };
@@ -423,6 +539,8 @@ export function createGame(app: App): Game {
     actions(s.root, {
       buy: (b) => bought(buyMudavim(run, +b.dataset.i!)),
       cay: (b) => bought(buyCay(run, +b.dataset.i!)),
+      ikram: (b) => bought(buyIkram(run, b.dataset.k as 'el' | 'degis')),
+      deste: () => bought(buyDeste(run)),
       reroll: () => bought(reroll(run)),
       seat: (b) => mudInfo(+b.dataset.seat!, draw),
       next: () => {
@@ -435,11 +553,11 @@ export function createGame(app: App): Game {
     draw();
   }
 
-  function endSheet(won: boolean, end: { lokum: number; unlocked: string[] }): void {
+  function endSheet(won: boolean, end: { lokum: number; unlocked: string[] }, sureBitti = false): void {
     if (won) app.fx.confetti();
     sheet(
       app.ui,
-      `<div class="sh-head"><h2>${t(won ? 'son.zafer' : 'son.kayip')}</h2></div>
+      `<div class="sh-head"><h2>${t(won ? 'son.zafer' : sureBitti ? 'son.sure' : 'son.kayip')}</h2></div>
        <div class="lines">
          <div><span>${t('son.ulasilan')}</span><b>${t('hud.kat', Math.min(run.kat + 1, CFG.katlar), CFG.katlar)}${won ? '' : ` · ${t(`masa.${run.masa}`)}`}</b></div>
          <div><span>${t('son.masalar')}</span><b>${run.stats.tables}</b></div>
@@ -455,7 +573,7 @@ export function createGame(app: App): Game {
       {
         again: (b) => {
           b.closest('.sheet')!.remove();
-          app.startRun('yeni');
+          app.startRun(run.sure != null ? 'sureli' : 'yeni');
         },
         menu: (b) => {
           b.closest('.sheet')!.remove();
@@ -500,12 +618,36 @@ export function createGame(app: App): Game {
     hud();
     await app.table.sync(run);
     lock(false);
-    tutorialStep();
+    if (run.teklif) starterSheet();
+    else tutorialStep();
+  }
+
+  /** Tur başı: üç müdavimden biri bedava masaya oturur. Istaka arkada görünür, seçim taşlara bakarak yapılır. */
+  function starterSheet(): void {
+    const s = sheet(
+      app.ui,
+      `<div class="sh-head"><h2>${t('teklif.baslik')}</h2></div>
+       <div class="tip">${t('teklif.ne')}</div>
+       ${ustaYolu()}
+       ${run.teklif!.map((id, i) => `<div class="card">${emblem(id, true)}<div class="body"><b>${mudName(id)}</b><span>${mudDesc(id)}</span></div><button class="btn sm ok" data-a="pick" data-i="${i}">${t('teklif.sec')}</button></div>`).join('')}`,
+      {
+        pick: (b) => {
+          if (!chooseStarter(run, +b.dataset.i!)) return;
+          audio.buy();
+          haptics.medium();
+          save();
+          s.close();
+          hud();
+          tutorialStep();
+        },
+      },
+    );
   }
 
   actions(root, {
     play: () => void doPlay(),
     discard: () => void doDiscard(),
+    cek: () => void doDraw(),
     sort: (b) => !busy && app.table.sort(b.dataset.by as 'renk' | 'sayi'),
     // Sayım sırasında açılırsa ekran değişince açık kalırdı.
     seat: (b) => !busy && mudInfo(+b.dataset.seat!),

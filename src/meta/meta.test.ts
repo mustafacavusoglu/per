@@ -73,7 +73,7 @@ describe('kayıt', () => {
     expect(q.settings).toEqual(defaultProfile().settings);
     expect(q.owned).toEqual([]);
     expect(q.unlocked).toEqual(STARTERS);
-    localStorage.setItem('per.run.v1', '{"v":2}');
+    localStorage.setItem('per.run.v2', '{"v":2}');
     expect(loadRun()).toBeNull();
   });
   it('bozuk görev listesi ve bilinmeyen dil açılışta atılır', () => {
@@ -109,7 +109,7 @@ describe('kayıt', () => {
     expect(loadRun()?.seed).toBe(2);
     full = false;
     saveRun(newRun(3, ['cayci']));
-    m.set('per.run.v1', JSON.stringify(newRun(4, ['cayci'])));
+    m.set('per.run.v2', JSON.stringify(newRun(4, ['cayci'])));
     expect(loadRun()?.seed).toBe(4);
   });
 });
@@ -224,24 +224,24 @@ describe('günlük görevler', () => {
 });
 
 describe('açılımlar ve ilerleme', () => {
-  it('14 açık, 13 açılımlı, hepsi müdavim', () => {
+  it('24 açık, 7 açılımlı, hepsi müdavim', () => {
     const ids = MUDAVIMLER.map((m) => m.id);
-    expect(STARTERS).toHaveLength(14);
-    expect(UNLOCKS).toHaveLength(13);
+    expect(STARTERS).toHaveLength(24);
+    expect(UNLOCKS).toHaveLength(7);
     expect([...STARTERS, ...UNLOCKS.map((u) => u.id)].sort()).toEqual([...ids].sort());
-    expect(startPool(p)).toHaveLength(14);
+    expect(startPool(p)).toHaveLength(24);
   });
   it('sayaçlarla açılır, bir kez döner', () => {
     const run = clearedRun();
     run.handsPlayed = 3;
-    for (let i = 0; i < 10; i++) onPlay(p, run, res('cift', 2));
+    for (let i = 0; i < 21; i++) onPlay(p, run, res('kume', 3, 100, [7, 7, 7]));
     onPlay(p, run, res('seri', 5, 400));
     const out = onTableCleared(p, run, NOW);
-    expect(out.unlocked).toEqual(['ikizler', 'asik']);
+    expect(out.unlocked).toEqual(['yedici']);
     expect(out.streak).toBe(1);
     expect(onTableCleared(p, run, NOW).unlocked).toEqual([]);
     expect(p.best.hand).toBe(400);
-    expect(startPool(p)).toContain('ikizler');
+    expect(startPool(p)).toContain('yedici');
   });
   it('tur içi koşullar: tek elde masa, 25 fiş, kazanma', () => {
     const run = clearedRun();

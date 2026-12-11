@@ -57,7 +57,8 @@ export type MetaRun = Run & {
 };
 
 const PROFILE_KEY = 'per.profile.v1';
-const RUN_KEY = 'per.run.v1';
+// v2: kurallar değişti (hedef eğrisi, ustalar); eski yarım turlar yüklenmez.
+const RUN_KEY = 'per.run.v2';
 
 export const defaultProfile = (): Profile => ({
   lokum: 0,

@@ -1,4 +1,5 @@
 // Seçilen taşların hangi peri oluşturduğunu bulur. Arayüzden bağımsız, saf mantık.
+import { CFG } from './config.ts';
 import { face, isWild, MAX_NUM, type Okey, type Tile } from './tiles.ts';
 
 export type PerKind = 'tek' | 'cift' | 'kume' | 'seri';
@@ -20,7 +21,7 @@ export interface Per {
  * (küme: okeylerin boş renklere dağılımı; seri: her pencere; iki okeyli çift: her renk × sayı);
  * hangisinin en çok puan verdiğine müdavimlere bakarak `scorePlay` karar verir.
  * Kurallar: tek = 1 taş; çift = aynı renk ve sayıda 2 taş; küme = aynı sayı, farklı renk, 3–4 taş;
- * seri = aynı renk, ardışık, en az 3 taş (12-13-1 olur, 13-1-2 olmaz).
+ * seri = aynı renk, ardışık, 3 ile CFG.maxPer arası taş (12-13-1 olur, 13-1-2 olmaz).
  */
 export function findPers(tiles: Tile[], okey: Okey): Per[] {
   const n = tiles.length;
@@ -58,7 +59,7 @@ export function findPers(tiles: Tile[], okey: Okey): Per[] {
   }
 
   // Seri: 1..14 konumlu şeritte (14 = 13'ten sonra gelen 1) n uzunluğundaki her geçerli pencere ayrı yorum.
-  if (normals.length > 0 && normals.every((f) => f.c === normals[0]!.c)) {
+  if (n <= CFG.maxPer && normals.length > 0 && normals.every((f) => f.c === normals[0]!.c)) {
     const color = normals[0]!.c;
     const seri: Per[] = [];
     for (let start = 1; start + n - 1 <= MAX_NUM + 1; start++) {

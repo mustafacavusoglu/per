@@ -13,13 +13,24 @@ export interface MudavimInst {
 export interface Rule {
   /** Bu renkteki taşlar puan vermez, müdavimleri tetiklemez. */
   deadColor?: number;
-  /** Bu per türünün taban çarpanı yarıya iner. */
-  halfKind?: PerKind;
+  /** Bu masada daha önce açılmış per türünün toplam çarpanı yarıya iner (Bozan Usta). */
+  tekrar?: boolean;
+  /** Bu sandalyelerdeki müdavimler bu masada puan katmaz (Yorgun Usta). */
+  uyuyan?: number[];
+}
+
+/** Dükkândaki deste ürünü: bir rengi desteden çıkarır ya da bir sayıdan dört taş (her renkten bir) ekler. */
+export type DesteUrun = { t: 'cikar'; c: number } | { t: 'ekle'; n: number };
+/** Turda desteye yapılan kalıcı değişiklikler. */
+export interface DesteMod {
+  cikan?: number;
+  ek: number[];
 }
 
 export interface Shop {
   mudavimler: (string | null)[];
   caylar: (PerKind | null)[];
+  deste?: DesteUrun | null;
   rerollCost: number;
 }
 
@@ -57,12 +68,31 @@ export interface Run {
   discards: number;
   handsPlayed: number;
   discardsUsed: number;
+  /** Bu masada değiştirilen taş sayısı (Radyo bunu sayar). */
+  degisenTas?: number;
+  /** Bu masada çekilen taş sayısı (masa ödülünden fiş düşer). */
+  cekilen?: number;
+  /** Çekilen taşların açtığı, sıradaki per açılınca kapanacak fazla yuva sayısı. */
+  ekYuva?: number;
+  /** Süreli tur ise bu masada kalan süre (ms); yoksa tur süresizdir. */
+  sure?: number;
+  /** Bu turda alınan ikram sayısı; fiyat her alımda artar. */
+  ikramAlinan?: number;
+  /** Bu masada açılan per türleri (Bozan Usta yineleneni cezalandırır). */
+  masaTurler?: PerKind[];
+  deste?: DesteMod;
   score: number;
   target: number;
   fis: number;
   mudavimler: MudavimInst[];
   levels: Record<PerKind, number>;
   shop: Shop | null;
+  /** Tur başında bedava seçilecek müdavimler; seçilince silinir. */
+  teklif?: string[];
+  /** Her katın Renk Körü ustası hangi rengi kapatır (usta baştan görünsün diye tur başında belli). */
+  renkler?: number[];
+  /** Sıradaki masa için alınan ikramlar (ek el, ek değiştirme). */
+  ikram?: { el: number; degis: number };
   stats: RunStats;
 }
 
@@ -75,7 +105,9 @@ export interface Effect {
 
 export type ScoreEvent =
   | { t: 'tile'; i: number; puan: number }
-  | ({ t: 'mud'; seat: number; i?: number } & Effect);
+  | ({ t: 'mud'; seat: number; i?: number } & Effect)
+  /** Usta kuralı çarpanı `div`'e böldü; yeni çarpan `to`. */
+  | { t: 'usta'; div: number; to: number };
 
 export interface ScoreResult {
   per: Per;
@@ -92,6 +124,12 @@ export interface ScoreResult {
 export interface Reward {
   masa: number;
   el: number;
+  /** Kullanılmayan değiştirme hakları. */
+  degis: number;
   mudavim: number;
+  /** Süreli turda kalan süreden gelen fiş. */
+  sure: number;
+  /** Çekilen taşların bedeli (0 ya da eksi). */
+  cek: number;
   total: number;
 }

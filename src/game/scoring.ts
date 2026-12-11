@@ -3,9 +3,9 @@ import { PER_BASE } from './config.ts';
 import { mudavimById } from './mudavimler.ts';
 import { findPers, type Per, type PerKind } from './per.ts';
 import type { Tile } from './tiles.ts';
-import type { Effect, Rule, Run, ScoreEvent, ScoreResult } from './types.ts';
+import type { Effect, Run, ScoreEvent, ScoreResult } from './types.ts';
 
-export function perBase(kind: PerKind, len: number, level: number, rule: Rule = {}): { puan: number; carpan: number } {
+export function perBase(kind: PerKind, len: number, level: number): { puan: number; carpan: number } {
   const b = PER_BASE[kind];
   let puan = b.puan + b.lvPuan * level;
   let carpan = b.carpan + b.lvCarpan * level;
@@ -14,10 +14,9 @@ export function perBase(kind: PerKind, len: number, level: number, rule: Rule = 
     carpan += 2;
   }
   if (kind === 'seri') {
-    puan += 10 * (len - 3);
+    puan += 20 * (len - 3);
     carpan += len - 3;
   }
-  if (rule.halfKind === kind) carpan = Math.max(1, Math.ceil(carpan / 2));
   return { puan, carpan };
 }
 
@@ -45,38 +44,48 @@ function ordered(tiles: Tile[], per: Per): { tiles: Tile[]; per: Per } {
 
 function scoreOne(run: Run, tiles: Tile[], per: Per): ScoreResult {
   const level = run.levels[per.kind];
-  const base = perBase(per.kind, per.len, level, run.rule);
+  const base = perBase(per.kind, per.len, level);
   let puan = base.puan;
   let carpan = base.carpan;
   const events: ScoreEvent[] = [];
-  const apply = (e: Effect): void => {
+  // Önce bütün + etkiler toplanır, × etkiler en sonda uygulanır: sandalye sırası sonucu değiştirmez.
+  const xs: ScoreEvent[] = [];
+  const apply = (e: Effect, seat: number, i?: number): void => {
     puan += e.puan ?? 0;
     carpan += e.carpan ?? 0;
-    if (e.x) carpan *= e.x;
+    if (e.puan || e.carpan) events.push({ t: 'mud', seat, i, puan: e.puan, carpan: e.carpan });
+    if (e.x) xs.push({ t: 'mud', seat, i, x: e.x });
   };
+  /** Yorgun Usta'nın uyuttuğu sandalye puan katmaz. */
+  const uyanik = (seat: number): boolean => !run.rule.uyuyan?.includes(seat);
 
+  // Usta kuralı toplam çarpanı böler: Bozan masada yinelenen per türünde 2'ye, Renk Körü perdeki her ölü taş için 2'ye.
+  let div = run.rule.tekrar && run.masaTurler?.includes(per.kind) ? 2 : 1;
   for (let i = 0; i < tiles.length; i++) {
-    if (per.colors[i] === run.rule.deadColor) continue;
+    if (per.colors[i] === run.rule.deadColor) {
+      div *= 2;
+      continue;
+    }
     const value = per.values[i]!;
     puan += value;
     events.push({ t: 'tile', i, puan: value });
     run.mudavimler.forEach((inst, seat) => {
-      const e = mudavimById(inst.id).tile?.({ per, i, value, color: per.colors[i]!, wild: per.wild[i]!, run, inst });
-      if (e) {
-        apply(e);
-        events.push({ t: 'mud', seat, i, ...e });
-      }
+      const e = uyanik(seat) && mudavimById(inst.id).tile?.({ per, i, value, color: per.colors[i]!, wild: per.wild[i]!, run, inst });
+      if (e) apply(e, seat, i);
     });
   }
 
   const rackLeft = run.rack.filter(Boolean).length - tiles.length;
   run.mudavimler.forEach((inst, seat) => {
-    const e = mudavimById(inst.id).hand?.({ per, tiles, run, inst, rackLeft });
-    if (e) {
-      apply(e);
-      events.push({ t: 'mud', seat, ...e });
-    }
+    const e = uyanik(seat) && mudavimById(inst.id).hand?.({ per, tiles, run, inst, rackLeft });
+    if (e) apply(e, seat);
   });
+  for (const e of xs) if (e.t === 'mud') carpan *= e.x!;
+  events.push(...xs);
 
+  if (div > 1) {
+    carpan = Math.max(1, Math.ceil(carpan / div));
+    events.push({ t: 'usta', div, to: carpan });
+  }
   return { per, level, basePuan: base.puan, baseCarpan: base.carpan, puan, carpan, total: Math.floor(puan * carpan), events };
 }

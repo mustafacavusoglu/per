@@ -21,7 +21,7 @@ Okey taşlarıyla oynanan, puan çarpanlı bir roguelike. Istakandaki taşlardan
 | Tek | 1 taş |
 | Çift | Aynı renk ve sayıda 2 taş |
 | Küme | Aynı sayı, farklı renk, 3–4 taş |
-| Seri | Aynı renk, ardışık, en az 3 taş. 12-13-1 olur, 13-1-2 olmaz |
+| Seri | Aynı renk, ardışık, 3–5 taş. 12-13-1 olur, 13-1-2 olmaz |
 
 Puan = (per tabanı + taş değerleri + ekler) × çarpan. Hedef puanı geçersen masayı kazanır ve fiş alırsın. Ellerin biterse tur biter.
 
@@ -29,8 +29,9 @@ Puan = (per tabanı + taş değerleri + ekler) × çarpan. Hedef puanı geçerse
 
 **Dükkân.** Masalar arasında fişlerinle alışveriş yaparsın:
 
-- **Müdavimler** (27 tane) masana oturur ve puanlamayı değiştirir. En çok 5 sandalye var. Örnek: Çaycı her elde +4 çarpan verir.
-- **Çaylar** bir per türünün seviyesini o tur için yükseltir.
+- **Müdavimler** (31 tane) masana oturur ve puanlamayı değiştirir. En çok 5 sandalye var. Örnek: Çaycı her elde +5 çarpan verir.
+- **Çaylar** bir per türünün seviyesini o tur için yükseltir; her seviye 1 fiş pahalanır.
+- **İkram** yalnız sıradaki masa için ek el ya da ek değiştirme verir.
 
 Bir tur 10–20 dakika sürer. Oyun her hamleden sonra kaydedilir; kapatıp kaldığın yerden sürdürebilirsin. İnternet gerekmez, reklam yoktur.
 
@@ -49,8 +50,9 @@ Tarayıcıda açılan adres telefon boyutunda bir pencerede en iyi görünür.
 |---|---|
 | `npm run dev` | Geliştirme sunucusunu başlatır |
 | `npm run build` | Tip denetimi yapar ve `dist/` klasörünü üretir |
-| `npm test` | Birim testlerini çalıştırır (47 test) |
+| `npm test` | Birim testlerini çalıştırır |
 | `npm run sim` | Bot oynatarak oyun dengesini ölçer |
+| `npm run oyna` | Oyunu terminalde metinle, hamle hamle oynatır |
 | `npm run android:build` | Android için debug APK derler (Android Studio gerekir) |
 | `npm run ios:build` | iOS simülatörü için imzasız derleme yapar (Xcode gerekir) |
 

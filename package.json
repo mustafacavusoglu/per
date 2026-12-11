@@ -9,6 +9,7 @@
     "preview": "vite preview --host",
     "test": "vitest run",
     "sim": "node --experimental-strip-types scripts/sim.ts",
+    "oyna": "node --experimental-strip-types --no-warnings scripts/oyna.ts",
     "cap:sync": "npm run build && cap sync",
     "android:build": "npm run cap:sync && scripts/gradle.sh assembleDebug",
     "ios:build": "npm run cap:sync && scripts/ios-build.sh"

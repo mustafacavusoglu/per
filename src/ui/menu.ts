@@ -47,6 +47,10 @@ export function createMenu(app: App): Menu {
       <div class="stack">
         ${hasRun ? `<button class="btn pri big" data-a="devam">${icon('play', 22)} ${t('menu.devam')}</button>` : ''}
         <button class="btn ${hasRun ? '' : 'pri'} big" data-a="yeni">${t('menu.yeni')}</button>
+        <button class="btn col" data-a="sureli">
+          <span>${icon('hourglass', 20)} ${t('menu.sureli')}</span>
+          <span class="sub">${t('menu.sureliNe', CFG.sure.ms / 1000, CFG.sure.perMs / 1000)}</span>
+        </button>
         <button class="btn col" data-a="gunluk" ${daily ? '' : 'disabled'}>
           <span>${icon('calendar-check', 20)} ${t('menu.gunluk')}</span>
           <span class="sub">${daily ? t('menu.gunlukNe') : t('menu.gunlukBitti', fmt(p.daily.bestScore))}</span>
@@ -78,7 +82,7 @@ export function createMenu(app: App): Menu {
   }
 
   /** Kayıtlı tur varsa üstüne yazmadan önce sorar. */
-  function confirmNew(kind: 'yeni' | 'gunluk'): void {
+  function confirmNew(kind: 'yeni' | 'gunluk' | 'sureli'): void {
     if (!loadRun()) return app.startRun(kind);
     const s = sheet(
       app.ui,
@@ -214,9 +218,13 @@ export function createMenu(app: App): Menu {
          <p><span class="ex">${miniTile(0, 5)}${miniTile(0, 6)}${miniTile(0, 7)}</span>${t('nasil.seri')}</p>
          <p><span class="ex">${miniTile(0, 9)}${miniTile(1, 9)}${miniTile(2, 9)}</span>${t('nasil.kume')}</p>
          <p><span class="ex">${miniTile(3, 4)}${miniTile(3, 4)}</span>${t('nasil.cift')}</p>
+         <p><span class="ex">${miniTile(1, 11)}</span>${t('nasil.tek')}</p>
          <p><span class="ex">${miniTile(2, 7, true)}</span>${t('nasil.okey')}</p>
          <p>${t('nasil.puan')}</p>
+         <p>${t('nasil.fis')}</p>
          <p>${t('nasil.degistir')}</p>
+         <p>${t('nasil.cek', CFG.cek.max, CFG.cek.fis)}</p>
+         <p>${t('nasil.sure', CFG.sure.fisMs / 1000)}</p>
        </div>
        <div class="stack"><button class="btn pri" data-a="close">${t('dukkan.kapat')}</button></div>`,
     );
@@ -225,6 +233,7 @@ export function createMenu(app: App): Menu {
   actions(root, {
     devam: () => app.startRun('devam'),
     yeni: () => confirmNew('yeni'),
+    sureli: () => confirmNew('sureli'),
     gunluk: () => confirmNew('gunluk'),
     defter,
     magaza,

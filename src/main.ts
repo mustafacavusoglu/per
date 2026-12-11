@@ -77,10 +77,8 @@ async function boot(): Promise<void> {
         run = newRun(d.seed, [...DAILY_POOL], d.day);
       }
       if (!run) {
-        let seed = (Math.random() * 2 ** 31) | 0;
-        run = newRun(seed, startPool(profile));
-        // İlk turda ıstakada hazır bir seri olsun ki öğretici onu gösterebilsin.
-        for (let k = 0; !profile.tutorialDone && k < 300 && bestSlots(run, true).length < 3; k++) run = newRun(++seed, startPool(profile));
+        // Her masanın açılış ıstakasında bir per vardır (startTable); öğretici onu gösterir.
+        run = newRun((Math.random() * 2 ** 31) | 0, startPool(profile), undefined, kind === 'sureli');
       }
       if (old) onRunEnd(profile, old, false, Date.now());
       saveRun(run);
@@ -113,7 +111,7 @@ async function boot(): Promise<void> {
       else void NativeApp.minimizeApp();
     });
 
-  if (import.meta.env.DEV || import.meta.env.VITE_E2E) Object.assign(window, { __per: { app, frameMs: () => scene.frameMs(), hintSlots: (run: MetaRun) => bestSlots(run, true) } });
+  if (import.meta.env.DEV || import.meta.env.VITE_E2E) Object.assign(window, { __per: { app, frameMs: () => scene.frameMs(), hintSlots: (run: MetaRun) => bestSlots(run) } });
   app.showMenu();
 }
 

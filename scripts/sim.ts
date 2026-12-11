@@ -5,13 +5,15 @@ import { CFG } from '../src/game/config.ts';
 import { MUDAVIMLER, mudavimById } from '../src/game/mudavimler.ts';
 import { PER_KINDS, type PerKind } from '../src/game/per.ts';
 import { rand } from '../src/game/rng.ts';
-import { buyCay, buyMudavim, collect, discard, leaveShop, newRun, play, sellMudavim, sellValue } from '../src/game/run.ts';
+import { buyCay, buyMudavim, chooseStarter, collect, discard, leaveShop, newRun, play, sellMudavim, sellValue, cayCost } from '../src/game/run.ts';
 import { scorePlay } from '../src/game/scoring.ts';
 import { buildDeck, face, isWild, okeyOf, type Okey, type Tile } from '../src/game/tiles.ts';
 import type { Run } from '../src/game/types.ts';
+import { STARTERS } from '../src/meta/unlocks.ts';
 
 // `-id` argümanı o müdavimi havuzdan çıkarır (gerçek katkısını ölçmek için).
-const POOL = MUDAVIMLER.map((m) => m.id).filter((id) => !process.argv.includes(`-${id}`));
+// `yeni` argümanı yalnız baştan açık müdavimlerle oynatır (yeni oyuncunun gördüğü oyun).
+const POOL = (process.argv.includes('yeni') ? STARTERS : MUDAVIMLER.map((m) => m.id)).filter((id) => !process.argv.includes(`-${id}`));
 
 // ---------- Per adayları ----------
 
@@ -211,7 +213,7 @@ function value(run: Run, from: number): number {
     // Her üç masadan biri usta masası kuralıyla: renk ve seri/küme kurguları ustalara karşı kırılgan.
     const table = Math.floor(j / CFG.hands);
     const r = table % 12;
-    run.rule = table % 3 !== 2 ? {} : r < 4 ? { deadColor: r } : r < 8 ? { halfKind: 'seri' } : { halfKind: 'kume' };
+    run.rule = table % 3 === 2 && r < 4 ? { deadColor: r } : {};
     run.rack = s.rack;
     run.okey = s.okey;
     run.hands = CFG.hands - s.hand;
@@ -278,7 +280,7 @@ function shopUsta(run: Run, owned: Set<string>): void {
       run.levels[kind] += 1;
       const gain = value(run, from) - base;
       run.levels[kind] -= 1;
-      opts.push({ gain, cost: CFG.cayCost, act: () => buyCay(run, i) });
+      opts.push({ gain, cost: cayCost(run, kind), act: () => buyCay(run, i) });
     });
     // Fiş getirenler: fiş başına en iyi seçeneğin yarısı kadar değerlenir.
     const lambda = Math.max(0, ...opts.map((o) => o.gain / Math.max(1, o.cost))) * 0.5;
@@ -303,21 +305,36 @@ interface Result {
   hands: number;
   plays: Record<PerKind, number>;
   owned: Set<string>;
+  /** Geçilen her masa: kat, kaç elde geçildi, puan/hedef oranı. */
+  masalar: { kat: number; el: number; oran: number }[];
 }
 
 function playRun(bot: Bot, seed: number): Result {
   const run = newRun(seed, POOL);
   const owned = new Set<string>();
+  const masalar: Result['masalar'] = [];
+  // Tur başı teklifi: usta bot örnek ıstakalarda en çok kazandıranı, acemi ilkini seçer.
+  if (run.teklif) {
+    const from = bankStart(seed, 0);
+    const base = value(run, from);
+    const gains = run.teklif.map((id) => gainOf(run, id, base, from, CFG.katlar * 3));
+    const i = bot.name === 'usta' ? gains.indexOf(Math.max(...gains)) : 0;
+    owned.add(run.teklif[i]!);
+    chooseStarter(run, i);
+  }
   while (run.phase !== 'kayip' && run.phase !== 'zafer') {
     if (run.phase === 'masa') bot.table(run);
-    if (run.phase === 'odul') collect(run);
+    if (run.phase === 'odul') {
+      masalar.push({ kat: run.kat, el: run.handsPlayed, oran: run.score / run.target });
+      collect(run);
+    }
     if (run.phase === 'dukkan') {
       bot.shop(run, owned);
       leaveShop(run);
     }
   }
   const plays = run.stats.plays;
-  return { kat: run.kat, masa: run.masa, win: run.phase === 'zafer', hands: PER_KINDS.reduce((a, k) => a + plays[k], 0), plays: { ...plays }, owned };
+  return { kat: run.kat, masa: run.masa, win: run.phase === 'zafer', hands: PER_KINDS.reduce((a, k) => a + plays[k], 0), plays: { ...plays }, owned, masalar };
 }
 
 const pct = (x: number): string => `${(100 * x).toFixed(1)}%`.padStart(6);
@@ -328,6 +345,14 @@ function report(bot: Bot, n: number): void {
   console.log('Kat geçme: ' + Array.from({ length: CFG.katlar }, (_, k) => `${k + 1}:${pct(rs.filter((r) => r.kat > k).length / n)}`).join(' '));
   const lost = (k: number, m: number) => rs.filter((r) => !r.win && r.kat === k && r.masa === m).length;
   console.log('Kayıp yeri (kat: küçük/büyük/usta): ' + Array.from({ length: CFG.katlar }, (_, k) => `${k + 1}:${lost(k, 0)}/${lost(k, 1)}/${lost(k, 2)}`).join(' '));
+  const perKat = (f: (m: Result['masalar'][number]) => number): string =>
+    Array.from({ length: CFG.katlar }, (_, k) => {
+      const ms = rs.flatMap((r) => r.masalar.filter((m) => m.kat === k));
+      return `${k + 1}:${ms.length ? (ms.reduce((a, m) => a + f(m), 0) / ms.length).toFixed(1) : ' -'}`;
+    }).join(' ');
+  console.log('Geçilen masada ortalama el: ' + perKat((m) => m.el));
+  console.log('Tek elde geçilen masa payı: ' + perKat((m) => (m.el === 1 ? 100 : 0)));
+  console.log('Ortalama puan/hedef:        ' + perKat((m) => m.oran));
   const wins = rs.filter((r) => r.win).length;
   console.log(`Tur kazanma: ${pct(wins / n)}   ortalama el: ${(rs.reduce((a, r) => a + r.hands, 0) / n).toFixed(1)}`);
   const tot = PER_KINDS.map((k) => rs.reduce((a, r) => a + r.plays[k], 0));
@@ -350,10 +375,11 @@ function report(bot: Bot, n: number): void {
   }
 }
 
-/** İlk masada (müdavimsiz) 4 elin toplam puan dağılımı: 1. kat hedefini seçmek için. */
+/** İlk masada (tur başı müdavimiyle) 4 elin toplam puan dağılımı: 1. kat hedefini seçmek için. */
 function dagilim(bot: Bot, n: number): void {
   const totals = Array.from({ length: n }, (_, i) => {
     const run = newRun(i + 1, POOL);
+    if (run.teklif) chooseStarter(run, i % run.teklif.length);
     run.target = 1e9;
     bot.table(run);
     return run.score;
@@ -365,6 +391,9 @@ function dagilim(bot: Bot, n: number): void {
 export { acemi, usta, bestPlay, value, playRun };
 
 const args = process.argv.slice(2);
+// Ayar denemesi: `hedef=300,800,...` kat hedeflerini bu çalıştırma için değiştirir.
+const hedef = args.find((a) => a.startsWith('hedef='));
+if (hedef) CFG.targets = hedef.slice(6).split(',').map(Number);
 const n = Number(args.find((a) => /^\d+$/.test(a)) ?? 2000);
 const bots = [acemi, usta].filter((b) => !args.some((a) => a === 'acemi' || a === 'usta') || args.includes(b.name));
 if (process.argv[1]?.endsWith('sim.ts')) for (const b of bots) (args.includes('dagilim') ? dagilim : report)(b, n);

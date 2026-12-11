@@ -263,6 +263,12 @@ button {
 .usta[hidden] {
   display: none;
 }
+/* Usta masasına gelmeden: aynı şerit, sönük. */
+.usta.ileride {
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+  opacity: 0.85;
+}
 
 .seats {
   display: grid;
@@ -489,6 +495,30 @@ button {
   grid-template-columns: 1fr 1.3fr;
   gap: 8px;
   margin-top: 8px;
+}
+/* Taş Çek görünürken üç düğme yan yana. */
+.actions:has(.cek:not([hidden])) {
+  grid-template-columns: 1fr 1fr 1.3fr;
+}
+.score .sure {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 20px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.score .sure[hidden] {
+  display: none;
+}
+.score .sure.az {
+  color: #d83a34;
+  animation: sure-az 1s ease-in-out infinite;
+}
+@keyframes sure-az {
+  50% {
+    opacity: 0.55;
+  }
 }
 
 .pop {
@@ -855,3 +885,13 @@ h3 {
     animation: none;
   }
 }
+
+/* Ustalar yolu: dükkânda ve tur başında açılır liste. */
+.yol { margin-top: 12px; font-size: 14px; }
+.yol summary { font-weight: 600; cursor: pointer; padding: 8px 0; }
+.yol p { margin: 4px 0; opacity: 0.85; }
+.yol p.gecti { opacity: 0.4; text-decoration: line-through; }
+.yol p.simdi { opacity: 1; color: var(--gold); }
+
+.seat.uyuyor { opacity: 0.35; filter: grayscale(1); }
+small.ne { display: block; font-size: 11px; font-weight: 500; opacity: 0.75; line-height: 1.25; margin: 2px 0 0; }

@@ -19,7 +19,7 @@ export interface App {
   /** Kuşanılı taş takımı ve örtüyü sahneye uygular; ses, titreşim ve dil ayarını yansıtır. */
   applySettings(): void;
   showMenu(): void;
-  startRun(kind: 'yeni' | 'devam' | 'gunluk'): void;
+  startRun(kind: 'yeni' | 'devam' | 'gunluk' | 'sureli'): void;
   openHowTo(): void;
   /** Seçme/sürükleme geri çağrıları (oyun ekranı bağlar). */
   onSelect: (slots: number[]) => void;
