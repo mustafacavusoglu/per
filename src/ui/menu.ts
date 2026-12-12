@@ -26,7 +26,7 @@ export function createMenu(app: App): Menu {
   const p = app.profile;
   const root = el(`
     <div class="screen menu">
-      <header class="top"><div class="pill streak"></div><span class="grow"></span><div class="pill lokum"></div></header>
+      <header class="top"><div class="pill streak"></div><span class="grow"></span><button class="pill lokum" data-a="magaza"></button></header>
       <div class="zone-logo"></div>
       <div class="mid"></div>
       <nav class="nav"></nav>
@@ -37,48 +37,61 @@ export function createMenu(app: App): Menu {
     const now = Date.now();
     ensureQuests(p, now);
     grantWeeklyFreeze(p, now);
-    const hasRun = !!loadRun();
+    const run = loadRun();
     const streak = currentStreak(p, now);
     q(root, '.streak').innerHTML = `${icon('flame', 18)}<b>${t('menu.seri', streak)}</b>`;
-    q(root, '.lokum').innerHTML = `${icon('cube', 18)}<b>${fmt(p.lokum)}</b>`;
+    // Lokum sayacı mağazaya açılır: "+" harcanacak/alınacak bir şey olduğunu söyler.
+    q(root, '.lokum').innerHTML = `${icon('cube', 18)}<b>${fmt(p.lokum)}</b><span class="arti">+</span>`;
     const daily = canPlayDaily(p, now);
     const dbl = uyelikActive(p, now) ? 2 : 1;
+    const gorevBitti = p.quests.items.filter((it) => it.done).length;
     $mid.innerHTML = `
       <div class="stack">
-        ${hasRun ? `<button class="btn pri big" data-a="devam">${icon('play', 22)} ${t('menu.devam')}</button>` : ''}
-        <button class="btn ${hasRun ? '' : 'pri'} big" data-a="yeni">${t('menu.yeni')}</button>
-        <button class="btn col" data-a="sureli">
-          <span>${icon('hourglass', 20)} ${t('menu.sureli')}</span>
-          <span class="sub">${t('menu.sureliNe', CFG.sure.ms / 1000, CFG.sure.perMs / 1000)}</span>
+        ${
+          run
+            ? `<button class="btn pri big" data-a="devam">${icon('play', 24)}<span class="lbl">${t('menu.devam')}<small>${t('hud.kat', run.kat + 1, CFG.katlar)} · ${t(`masa.${run.masa}`)}</small></span></button>`
+            : ''
+        }
+        <button class="btn ${run ? 'yeni' : 'pri big'}" data-a="yeni">${run ? icon('arrows-clockwise', 20) : icon('play', 24)}<span class="lbl">${t('menu.yeni')}</span></button>
+      </div>
+      <div class="modlar">
+        <button class="mod" data-a="sureli">
+          <span class="rozet">${icon('hourglass', 26)}</span>
+          <b>${t('menu.sureli')}</b>
+          <span class="etiket">${t('menu.saniye', CFG.sure.ms / 1000)}</span>
         </button>
-        <button class="btn col" data-a="gunluk" ${daily ? '' : 'disabled'}>
-          <span>${icon('calendar-check', 20)} ${t('menu.gunluk')}</span>
-          <span class="sub">${daily ? t('menu.gunlukNe') : t('menu.gunlukBitti', fmt(p.daily.bestScore))}</span>
+        <button class="mod ${daily ? '' : 'bitti'}" data-a="gunluk" ${daily ? '' : 'disabled'}>
+          <span class="rozet">${icon('calendar-check', 26)}</span>
+          <b>${t('menu.gunluk')}</b>
+          <span class="etiket">${daily ? t('menu.bugun') : `${icon('check', 13)} ${fmt(p.daily.bestScore)}`}</span>
         </button>
       </div>
       <div class="quests">
-        <h3>${t('menu.gorevler')}</h3>
+        <div class="q-head"><h3>${t('menu.gorevler')}</h3><span class="sayac">${gorevBitti}/${p.quests.items.length}</span></div>
         ${p.quests.items
           .map((it) => {
             const def = QUESTS.find((d) => d.id === it.id)!;
             const k = Math.min(1, it.progress / def.target);
-            return `<div class="quest ${it.claimed ? 'done' : ''}">
-              <div class="body">${t(`quest.${it.id}`)}<div class="bar"><i style="transform:scaleX(${k})"></i></div></div>
+            const odul = `<span class="odul">${icon('cube', 14)}${def.reward * dbl}</span>`;
+            return `<div class="quest ${it.claimed ? 'done' : it.done ? 'hazir' : ''}">
+              <div class="body">${t(`quest.${it.id}`)}
+                <div class="q-bar"><div class="bar"><i style="transform:scaleX(${k})"></i></div><span>${Math.min(it.progress, def.target)}/${def.target}</span></div>
+              </div>
               ${
                 it.claimed
-                  ? `<span class="note">${icon('check', 16)} ${t('menu.alindi')}</span>`
+                  ? `<span class="tamam">${icon('check', 18)}</span>`
                   : it.done
                     ? `<button class="btn sm ok" data-a="claim" data-id="${it.id}">${t('menu.al', def.reward * dbl)}</button>`
-                    : `<span class="note">${Math.min(it.progress, def.target)}/${def.target} · ${icon('cube', 14)} ${def.reward * dbl}</span>`
+                    : odul
               }
             </div>`;
           })
           .join('')}
       </div>`;
     q(root, '.nav').innerHTML = `
-      <button class="btn" data-a="defter">${icon('books', 22)}${t('menu.koleksiyon')}</button>
-      <button class="btn" data-a="magaza">${icon('storefront', 22)}${t('menu.magaza')}</button>
-      <button class="btn" data-a="ayarlar">${icon('gear', 22)}${t('menu.ayarlar')}</button>`;
+      <button class="karo" data-a="defter">${icon('books', 22)}${t('menu.koleksiyon')}</button>
+      <button class="karo" data-a="magaza">${icon('storefront', 22)}${t('menu.magaza')}</button>
+      <button class="karo" data-a="ayarlar">${icon('gear', 22)}${t('menu.ayarlar')}</button>`;
   }
 
   /** Kayıtlı tur varsa üstüne yazmadan önce sorar. */

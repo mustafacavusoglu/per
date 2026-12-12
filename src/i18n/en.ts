@@ -182,6 +182,8 @@ export const en: Record<string, string> = {
   'menu.gunluk': 'Daily table',
   'menu.gunlukBitti': "Today's table played · {0}",
   'menu.gunlukNe': 'Same tiles for everyone. One try a day.',
+  'menu.bugun': 'Today',
+  'menu.saniye': '{0}s',
   'menu.sureli': 'Timed run',
   'menu.sureliNe': 'Each table {0}s, each meld +{1}s.',
   'menu.seri': 'Day {0}',

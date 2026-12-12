@@ -182,6 +182,8 @@ export const tr: Record<string, string> = {
   'menu.gunluk': 'Günlük masa',
   'menu.gunlukBitti': 'Bugünkü masa oynandı · {0}',
   'menu.gunlukNe': 'Herkese aynı taşlar. Günde tek deneme.',
+  'menu.bugun': 'Bugün',
+  'menu.saniye': '{0} sn',
   'menu.sureli': 'Süreli tur',
   'menu.sureliNe': 'Her masaya {0} sn, her per +{1} sn.',
   'menu.seri': '{0} gün',

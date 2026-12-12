@@ -25,7 +25,7 @@ function noise(seed: number): () => number {
 
 /** Masa örtüleri: [açık, koyu, kare deseni rengi]. */
 export const CLOTHS: Record<string, [string, string, string?]> = {
-  'ortu.cuha': ['#2a8a57', '#0e4a2d'],
+  'ortu.cuha': ['#21734a', '#0b3a24'],
   'ortu.bordo': ['#93283c', '#4a0f1c'],
   'ortu.lacivert': ['#2c4f96', '#11224d'],
   'ortu.kareli': ['#b23a3a', '#6e1f1f', '#f3e6d0'],
